@@ -37,6 +37,7 @@ data class LanguageOption(
 object SupportedLanguages {
     val all = listOf(
         LanguageOption("fa", "Persian (فارسی)", isRtl = true),
+        LanguageOption("en", "English"),
         LanguageOption("es", "Spanish (Español)"),
         LanguageOption("ar", "Arabic (العربية)", isRtl = true),
         LanguageOption("zh-CN", "Chinese Simplified (中文)"),

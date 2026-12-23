@@ -42,6 +42,7 @@ class SubtitleOverlayService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var isPlaying = true
     private var controlsVisible = true
+    private var seekRowVisible = false
     private var positionMs = 0L
     private var offsetMs = 0L
     private var lastTickMs = 0L
@@ -51,6 +52,7 @@ class SubtitleOverlayService : Service() {
     private var tvOriginal: TextView? = null
     private var tvStatus: TextView? = null
     private var controlsBar: LinearLayout? = null
+    private var seekRow: LinearLayout? = null
     private var btnPlayPause: ImageButton? = null
     private var btnDual: TextView? = null
     private var btnColor: TextView? = null
@@ -155,6 +157,7 @@ class SubtitleOverlayService : Service() {
         tvOriginal = root.findViewById(R.id.tvOverlayOriginal)
         tvStatus = root.findViewById(R.id.tvOverlayStatus)
         controlsBar = root.findViewById(R.id.overlayControls)
+        seekRow = root.findViewById(R.id.overlaySeekRow)
         btnPlayPause = root.findViewById(R.id.btnOverlayPlayPause)
         btnDual = root.findViewById(R.id.btnOverlayDual)
         btnColor = root.findViewById(R.id.btnOverlayColor)
@@ -169,6 +172,13 @@ class SubtitleOverlayService : Service() {
         val btnToggleBar = root.findViewById<TextView>(R.id.btnOverlayToggleBar)
         val btnClose = root.findViewById<TextView>(R.id.btnOverlayClose)
 
+        val btnSeekBack5m = root.findViewById<TextView>(R.id.btnSeekBack5m)
+        val btnSeekBack1m = root.findViewById<TextView>(R.id.btnSeekBack1m)
+        val btnSeekBack10s = root.findViewById<TextView>(R.id.btnSeekBack10s)
+        val btnSeekFwd10s = root.findViewById<TextView>(R.id.btnSeekFwd10s)
+        val btnSeekFwd1m = root.findViewById<TextView>(R.id.btnSeekFwd1m)
+        val btnSeekFwd5m = root.findViewById<TextView>(R.id.btnSeekFwd5m)
+
         val layoutType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
         } else {
@@ -177,6 +187,7 @@ class SubtitleOverlayService : Service() {
         }
 
         val maxWidth = (resources.displayMetrics.widthPixels * 0.94f).toInt()
+        val defaultTopY = (resources.displayMetrics.heightPixels * 0.68f).toInt()
 
         params = WindowManager.LayoutParams(
             maxWidth,
@@ -186,9 +197,10 @@ class SubtitleOverlayService : Service() {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT
         ).apply {
-            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            // Anchor from TOP so line 1 NEVER shifts upward when line 2 appears!
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             x = prefs.overlayX
-            y = prefs.overlayY
+            y = prefs.overlayY.takeIf { it > 0 } ?: defaultTopY
         }
 
         applyStylePrefs()
@@ -209,15 +221,32 @@ class SubtitleOverlayService : Service() {
             renderCue()
         }
 
+        // Tap timestamp to expand/collapse quick time seek controls
+        tvStatus?.setOnClickListener {
+            seekRowVisible = !seekRowVisible
+            seekRow?.visibility = if (seekRowVisible) View.VISIBLE else View.GONE
+        }
+
+        val seekBy: (Long) -> Unit = { deltaMs ->
+            positionMs = (positionMs + deltaMs).coerceAtLeast(0L)
+            renderCue()
+        }
+        btnSeekBack5m.setOnClickListener { seekBy(-300_000L) }
+        btnSeekBack1m.setOnClickListener { seekBy(-60_000L) }
+        btnSeekBack10s.setOnClickListener { seekBy(-10_000L) }
+        btnSeekFwd10s.setOnClickListener { seekBy(10_000L) }
+        btnSeekFwd1m.setOnClickListener { seekBy(60_000L) }
+        btnSeekFwd5m.setOnClickListener { seekBy(300_000L) }
+
         btnReset.setOnClickListener {
             offsetMs = 0L
             positionMs = 0L
             isPlaying = true
             updatePlayPauseIcon()
             params.x = 0
-            params.y = 220
+            params.y = defaultTopY
             prefs.overlayX = 0
-            prefs.overlayY = 220
+            prefs.overlayY = defaultTopY
             try {
                 windowManager.updateViewLayout(root, params)
             } catch (_: Exception) {
@@ -292,7 +321,7 @@ class SubtitleOverlayService : Service() {
                     val dy = (event.rawY - touchY).toInt()
                     if (abs(dx) > 6 || abs(dy) > 6) moved = true
                     params.x = initialX + dx
-                    params.y = (initialY - dy).coerceAtLeast(0)
+                    params.y = (initialY + dy).coerceAtLeast(0)
                     try {
                         windowManager.updateViewLayout(root, params)
                     } catch (_: Exception) {
@@ -331,21 +360,22 @@ class SubtitleOverlayService : Service() {
         btnColor?.setTextColor(colorPair.first)
 
         tvOriginal?.textSize = (prefs.textSizeSp - 4f).coerceAtLeast(12f)
-        tvOriginal?.visibility = if (prefs.dualSubtitles) View.VISIBLE else View.GONE
+        tvOriginal?.visibility = if (prefs.dualSubtitles) View.INVISIBLE else View.GONE
         btnDual?.alpha = if (prefs.dualSubtitles) 1f else 0.45f
         btnOpacity?.text = "BG ${prefs.bgOpacityPercent}%"
 
+        // Completely borderless background (no blue stroke at any opacity)
         val alpha = ((prefs.bgOpacityPercent / 100f) * 255).toInt().coerceIn(0, 245)
-        val bg = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(14).toFloat()
-            setColor(Color.argb(alpha, 10, 14, 24))
-            setStroke(
-                dp(1),
-                Color.argb(if (alpha == 0) 80 else (alpha * 0.45f).toInt(), 99, 102, 241)
-            )
+        if (alpha == 0) {
+            cardContainer?.background = null
+        } else {
+            val bg = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(12).toFloat()
+                setColor(Color.argb(alpha, 10, 14, 24))
+            }
+            cardContainer?.background = bg
         }
-        cardContainer?.background = bg
     }
 
     private fun renderCue() {
@@ -354,25 +384,39 @@ class SubtitleOverlayService : Service() {
         val cue = SubtitleSession.findCueAt(cues, effectivePos)
 
         if (cues.isEmpty()) {
-            tvTranslated?.text = "No subtitle loaded — tap App to load a movie."
-            tvOriginal?.visibility = View.GONE
+            tvTranslated?.text = "No subtitle loaded — tap Home to load a movie."
+            if (prefs.dualSubtitles) {
+                tvOriginal?.visibility = View.INVISIBLE
+            }
         } else if (cue != null) {
             val primary = cue.translatedText.ifBlank { cue.originalText }
             tvTranslated?.text = primary
-            if (prefs.dualSubtitles && cue.translatedText.isNotBlank() && cue.translatedText != cue.originalText) {
-                tvOriginal?.visibility = View.VISIBLE
-                tvOriginal?.text = cue.originalText
+            if (prefs.dualSubtitles) {
+                if (cue.translatedText.isNotBlank() && cue.translatedText != cue.originalText) {
+                    tvOriginal?.visibility = View.VISIBLE
+                    tvOriginal?.text = cue.originalText
+                } else {
+                    // Use INVISIBLE instead of GONE so vertical layout NEVER jumps
+                    tvOriginal?.visibility = View.INVISIBLE
+                    tvOriginal?.text = " "
+                }
             } else {
                 tvOriginal?.visibility = View.GONE
             }
         } else {
+            // Keep lines allocated with blank text so screen position stays rock-solid
             tvTranslated?.text = ""
-            tvOriginal?.visibility = View.GONE
+            if (prefs.dualSubtitles) {
+                tvOriginal?.visibility = View.INVISIBLE
+                tvOriginal?.text = " "
+            } else {
+                tvOriginal?.visibility = View.GONE
+            }
         }
 
         val sign = if (offsetMs >= 0) "+" else ""
         val syncText = String.format("%s%.1fs", sign, offsetMs / 1000f)
-        tvStatus?.text = "${SubtitleParser.formatTime(effectivePos)} • $syncText"
+        tvStatus?.text = "${SubtitleParser.formatTime(effectivePos)} • $syncText ▾"
     }
 
     private fun updatePlayPauseIcon() {

@@ -3,21 +3,23 @@
     android:id="@+id/overlayCard"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:gravity="center_horizontal"
+    android:gravity="top|center_horizontal"
     android:orientation="vertical"
     android:paddingHorizontal="12dp"
-    android:paddingVertical="10dp">
+    android:paddingVertical="8dp">
 
+    <!-- Fixed-top text box: line 1 stays anchored, line 2 grows downward with zero jumping -->
     <TextView
         android:id="@+id/tvOverlayTranslated"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center"
+        android:gravity="top|center_horizontal"
         android:lineSpacingExtra="2dp"
-        android:shadowColor="#CC000000"
+        android:minLines="2"
+        android:shadowColor="#E6000000"
         android:shadowDx="0"
         android:shadowDy="2"
-        android:shadowRadius="4"
+        android:shadowRadius="5"
         android:textColor="#FFFFFF"
         android:textSize="18sp"
         android:textStyle="bold" />
@@ -26,25 +28,26 @@
         android:id="@+id/tvOverlayOriginal"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:gravity="center"
-        android:shadowColor="#CC000000"
+        android:layout_marginTop="2dp"
+        android:gravity="top|center_horizontal"
+        android:minLines="1"
+        android:shadowColor="#E6000000"
         android:shadowDx="0"
         android:shadowDy="1"
-        android:shadowRadius="3"
+        android:shadowRadius="4"
         android:textColor="#CBD5E1"
         android:textSize="13sp" />
 
-    <!-- Controls Container (two compact rows so nothing clips off-screen) -->
+    <!-- Controls Container -->
     <LinearLayout
         android:id="@+id/overlayControls"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="6dp"
         android:gravity="center_horizontal"
         android:orientation="vertical">
 
-        <!-- Row 1: Playback, Sync & Reset -->
+        <!-- Row 1: Playback, Sync, Tappable Time & Reset -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -77,11 +80,15 @@
             <TextView
                 android:id="@+id/tvOverlayStatus"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="7dp"
+                android:layout_height="30dp"
+                android:layout_marginHorizontal="5dp"
+                android:background="@drawable/bg_pill_button"
+                android:gravity="center"
+                android:paddingHorizontal="9dp"
                 android:text="00:00 • +0.0s"
-                android:textColor="#CBD5E1"
-                android:textSize="10sp" />
+                android:textColor="#E2E8F0"
+                android:textSize="10sp"
+                android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/btnOverlayPlus"
@@ -105,6 +112,94 @@
                 android:paddingHorizontal="8dp"
                 android:text="⟲ Reset"
                 android:textColor="#FDE68A"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Expandable Quick Time-Seek Row (tap timestamp above to toggle) -->
+        <LinearLayout
+            android:id="@+id/overlaySeekRow"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/btnSeekBack5m"
+                android:layout_width="wrap_content"
+                android:layout_height="26dp"
+                android:background="@drawable/bg_pill_button"
+                android:gravity="center"
+                android:paddingHorizontal="7dp"
+                android:text="-5m"
+                android:textColor="#FDE68A"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnSeekBack1m"
+                android:layout_width="wrap_content"
+                android:layout_height="26dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/bg_pill_button"
+                android:gravity="center"
+                android:paddingHorizontal="7dp"
+                android:text="-1m"
+                android:textColor="#E2E8F0"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnSeekBack10s"
+                android:layout_width="wrap_content"
+                android:layout_height="26dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/bg_pill_button"
+                android:gravity="center"
+                android:paddingHorizontal="7dp"
+                android:text="-10s"
+                android:textColor="#E2E8F0"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnSeekFwd10s"
+                android:layout_width="wrap_content"
+                android:layout_height="26dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/bg_pill_button"
+                android:gravity="center"
+                android:paddingHorizontal="7dp"
+                android:text="+10s"
+                android:textColor="#E2E8F0"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnSeekFwd1m"
+                android:layout_width="wrap_content"
+                android:layout_height="26dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/bg_pill_button"
+                android:gravity="center"
+                android:paddingHorizontal="7dp"
+                android:text="+1m"
+                android:textColor="#E2E8F0"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btnSeekFwd5m"
+                android:layout_width="wrap_content"
+                android:layout_height="26dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/bg_pill_button"
+                android:gravity="center"
+                android:paddingHorizontal="7dp"
+                android:text="+5m"
+                android:textColor="#86EFAC"
                 android:textSize="10sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -189,7 +284,7 @@
                 android:background="@drawable/bg_pill_button"
                 android:gravity="center"
                 android:paddingHorizontal="7dp"
-                android:text="App"
+                android:text="Home"
                 android:textColor="#93C5FD"
                 android:textSize="10sp"
                 android:textStyle="bold" />
