@@ -333,7 +333,7 @@ class MainActivity : AppCompatActivity() {
         setLoading(true, "Downloading \"${item.title}\"...")
         lifecycleScope.launch {
             val client = OpenSubtitlesClient(prefs.openSubtitlesApiKey)
-            val srtResult = client.downloadSrt(item.fileId)
+            val srtResult = client.downloadSrt(item)
             srtResult.onSuccess { rawSrt ->
                 val cues = SubtitleParser.parse(rawSrt)
                 if (cues.isEmpty()) {

@@ -14,7 +14,8 @@ data class SubtitleResult(
     val releaseName: String,
     val language: String,
     val downloadCount: Int,
-    val hearingImpaired: Boolean
+    val hearingImpaired: Boolean,
+    val directUrl: String = ""
 )
 
 data class ActiveMediaInfo(

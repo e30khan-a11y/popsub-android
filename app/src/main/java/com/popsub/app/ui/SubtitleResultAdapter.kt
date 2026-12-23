@@ -31,7 +31,8 @@ class SubtitleResultAdapter(
         holder.title.text = item.title
         holder.release.text = item.releaseName
         val hiTag = if (item.hearingImpaired) " • SDH/HI" else ""
-        holder.meta.text = "Lang: ${item.language.uppercase()} • Downloads: ${item.downloadCount}$hiTag"
+        val dlTag = if (item.downloadCount > 0) " • Downloads: ${item.downloadCount}" else " • Free"
+        holder.meta.text = "Lang: ${item.language.uppercase()}$dlTag$hiTag"
         holder.itemView.setOnClickListener { onSelect(item) }
     }
 
