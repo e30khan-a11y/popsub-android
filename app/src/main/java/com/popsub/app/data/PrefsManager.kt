@@ -38,4 +38,8 @@ class PrefsManager(context: Context) {
     var overlayY: Int
         get() = prefs.getInt("overlay_y", 220)
         set(value) = prefs.edit().putInt("overlay_y", value).apply()
+
+    var textColorIndex: Int
+        get() = prefs.getInt("text_color_idx", 0)
+        set(value) = prefs.edit().putInt("text_color_idx", value).apply()
 }

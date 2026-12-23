@@ -20,6 +20,7 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
@@ -38,6 +39,8 @@ import com.popsub.app.subtitle.OpenSubtitlesClient
 import com.popsub.app.subtitle.SubtitleParser
 import com.popsub.app.subtitle.SubtitleTranslator
 import com.popsub.app.ui.SubtitleResultAdapter
+import com.popsub.app.update.AppUpdater
+import com.popsub.app.update.UpdateInfo
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -114,7 +117,12 @@ class MainActivity : AppCompatActivity() {
         val btnSearch = findViewById<MaterialButton>(R.id.btnSearch)
         val btnImportSrt = findViewById<MaterialButton>(R.id.btnImportSrt)
         val btnDemoMode = findViewById<MaterialButton>(R.id.btnDemoMode)
+        val btnCheckUpdate = findViewById<MaterialButton>(R.id.btnCheckUpdate)
         val rvResults = findViewById<RecyclerView>(R.id.rvResults)
+
+        btnCheckUpdate.setOnClickListener {
+            checkAppUpdate(manual = true)
+        }
 
         adapter = SubtitleResultAdapter { result ->
             downloadAndTranslate(result)
@@ -458,5 +466,67 @@ class MainActivity : AppCompatActivity() {
                 notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
+    }
+
+    private fun currentVersionName(): String {
+        return try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "1.0.0"
+        } catch (_: Exception) {
+            "1.0.0"
+        }
+    }
+
+    private fun checkAppUpdate(manual: Boolean) {
+        val current = currentVersionName()
+        if (manual) {
+            setLoading(true, "Checking for updates (current v$current)...")
+        }
+        lifecycleScope.launch {
+            val res = AppUpdater.checkForUpdate(current)
+            if (manual) setLoading(false, null)
+            res.onSuccess { info ->
+                if (info == null) {
+                    if (manual) {
+                        tvStatusMessage.text = "You are on the latest version (v$current)."
+                        Toast.makeText(this@MainActivity, "Already up to date (v$current)", Toast.LENGTH_SHORT).show()
+                    }
+                } else {
+                    showUpdateDialog(info, current)
+                }
+            }.onFailure { err ->
+                if (manual) {
+                    tvStatusMessage.text = err.message ?: "Update check failed."
+                    Toast.makeText(this@MainActivity, err.message, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    private fun showUpdateDialog(info: UpdateInfo, current: String) {
+        AlertDialog.Builder(this)
+            .setTitle("Update Available: v${info.versionName}")
+            .setMessage("Current: v$current\nNew: v${info.versionName}\n\n${info.notes.ifBlank { "New improvements and bug fixes." }}")
+            .setPositiveButton("Download & Install") { _, _ ->
+                setLoading(true, "Downloading v${info.versionName}... 0%")
+                progressBar.isIndeterminate = false
+                progressBar.max = 100
+                progressBar.progress = 0
+                lifecycleScope.launch {
+                    val dl = AppUpdater.downloadAndInstall(this@MainActivity, info) { pct ->
+                        runOnUiThread {
+                            progressBar.progress = pct
+                            tvStatusMessage.text = "Downloading v${info.versionName}... $pct%"
+                        }
+                    }
+                    setLoading(false, null)
+                    dl.onSuccess {
+                        tvStatusMessage.text = "Update downloaded. Confirm install on screen."
+                    }.onFailure { err ->
+                        tvStatusMessage.text = err.message ?: "Download failed."
+                    }
+                }
+            }
+            .setNegativeButton("Later", null)
+            .show()
     }
 }

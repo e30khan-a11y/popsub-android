@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -27,8 +30,24 @@ jobs:
     - name: Build Debug APK
       run: gradle assembleDebug
 
+    - name: Extract App Version
+      id: app_ver
+      run: |
+        VER=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
+        echo "version=$VER" >> "$GITHUB_OUTPUT"
+        cp app/build/outputs/apk/debug/app-debug.apk "PopSub-v${VER}.apk"
+
     - name: Upload APK Artifact
       uses: actions/upload-artifact@v4
       with:
         name: PopSub-Debug-APK
         path: app/build/outputs/apk/debug/*.apk
+
+    - name: Publish GitHub Release
+      uses: softprops/action-gh-release@v2
+      with:
+        tag_name: v${{ steps.app_ver.outputs.version }}
+        name: PopSub v${{ steps.app_ver.outputs.version }}
+        body: "Automated build from main branch (${{ github.sha }}). Tap Update inside PopSub to install."
+        files: PopSub-v${{ steps.app_ver.outputs.version }}.apk
+        make_latest: "true"
