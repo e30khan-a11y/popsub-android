@@ -1,0 +1,462 @@
+package com.popsub.app
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.SeekBar
+import android.widget.Spinner
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.switchmaterial.SwitchMaterial
+import com.google.android.material.textfield.TextInputEditText
+import com.popsub.app.data.PrefsManager
+import com.popsub.app.data.SubtitleResult
+import com.popsub.app.data.SubtitleSession
+import com.popsub.app.data.SupportedLanguages
+import com.popsub.app.service.MediaDetectService
+import com.popsub.app.service.SubtitleOverlayService
+import com.popsub.app.subtitle.OpenSubtitlesClient
+import com.popsub.app.subtitle.SubtitleParser
+import com.popsub.app.subtitle.SubtitleTranslator
+import com.popsub.app.ui.SubtitleResultAdapter
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var prefs: PrefsManager
+    private lateinit var translator: SubtitleTranslator
+    private lateinit var adapter: SubtitleResultAdapter
+
+    private lateinit var tvOverlayPermStatus: TextView
+    private lateinit var btnGrantOverlay: MaterialButton
+    private lateinit var tvMediaPermStatus: TextView
+    private lateinit var btnGrantMedia: MaterialButton
+
+    private lateinit var cardDetectedMedia: LinearLayout
+    private lateinit var tvDetectedTitle: TextView
+    private lateinit var tvDetectedMeta: TextView
+    private lateinit var btnUseDetected: MaterialButton
+
+    private lateinit var etMovieQuery: TextInputEditText
+    private lateinit var progressBar: ProgressBar
+    private lateinit var tvStatusMessage: TextView
+    private lateinit var btnToggleOverlay: MaterialButton
+
+    private val pickSrtLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            importLocalSrt(uri)
+        }
+    }
+
+    private val notificationPermLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {
+        // Optional permission for Android 13+ foreground notification display
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        prefs = PrefsManager(this)
+        translator = SubtitleTranslator(this)
+
+        bindViews()
+        setupSettings()
+        setupObservers()
+        requestPostNotificationsIfNeeded()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updatePermissionUI()
+        MediaDetectService.tryPollNow(this)
+    }
+
+    private fun bindViews() {
+        tvOverlayPermStatus = findViewById(R.id.tvOverlayPermStatus)
+        btnGrantOverlay = findViewById(R.id.btnGrantOverlay)
+        tvMediaPermStatus = findViewById(R.id.tvMediaPermStatus)
+        btnGrantMedia = findViewById(R.id.btnGrantMedia)
+
+        cardDetectedMedia = findViewById(R.id.cardDetectedMedia)
+        tvDetectedTitle = findViewById(R.id.tvDetectedTitle)
+        tvDetectedMeta = findViewById(R.id.tvDetectedMeta)
+        btnUseDetected = findViewById(R.id.btnUseDetected)
+
+        etMovieQuery = findViewById(R.id.etMovieQuery)
+        progressBar = findViewById(R.id.progressBar)
+        tvStatusMessage = findViewById(R.id.tvStatusMessage)
+        btnToggleOverlay = findViewById(R.id.btnToggleOverlay)
+
+        val btnSearch = findViewById<MaterialButton>(R.id.btnSearch)
+        val btnImportSrt = findViewById<MaterialButton>(R.id.btnImportSrt)
+        val btnDemoMode = findViewById<MaterialButton>(R.id.btnDemoMode)
+        val rvResults = findViewById<RecyclerView>(R.id.rvResults)
+
+        adapter = SubtitleResultAdapter { result ->
+            downloadAndTranslate(result)
+        }
+        rvResults.layoutManager = LinearLayoutManager(this)
+        rvResults.adapter = adapter
+
+        btnGrantOverlay.setOnClickListener {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
+        }
+
+        btnGrantMedia.setOnClickListener {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+
+        btnUseDetected.setOnClickListener {
+            val title = SubtitleSession.activeMedia.value?.title.orEmpty()
+            if (title.isNotBlank()) {
+                etMovieQuery.setText(title)
+                searchMovies(title)
+            }
+        }
+
+        btnSearch.setOnClickListener {
+            searchMovies(etMovieQuery.text?.toString().orEmpty())
+        }
+
+        etMovieQuery.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                searchMovies(etMovieQuery.text?.toString().orEmpty())
+                true
+            } else {
+                false
+            }
+        }
+
+        btnImportSrt.setOnClickListener {
+            pickSrtLauncher.launch(arrayOf("*/*"))
+        }
+
+        btnDemoMode.setOnClickListener {
+            loadDemoAndLaunch()
+        }
+
+        btnToggleOverlay.setOnClickListener {
+            if (SubtitleSession.overlayRunning.value) {
+                SubtitleOverlayService.stop(this)
+            } else {
+                ensureOverlayPermissionAndStart()
+            }
+        }
+    }
+
+    private fun setupSettings() {
+        val spinner = findViewById<Spinner>(R.id.spinnerLanguage)
+        val langNames = SupportedLanguages.all.map { it.displayName }
+        spinner.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_dropdown_item,
+            langNames
+        )
+        val currentIdx = SupportedLanguages.all.indexOfFirst { it.code == prefs.targetLanguage }
+            .coerceAtLeast(0)
+        spinner.setSelection(currentIdx)
+        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, pos: Int, id: Long) {
+                prefs.targetLanguage = SupportedLanguages.all[pos].code
+                refreshOverlayIfRunning()
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
+        val switchDual = findViewById<SwitchMaterial>(R.id.switchDual)
+        switchDual.isChecked = prefs.dualSubtitles
+        switchDual.setOnCheckedChangeListener { _, checked ->
+            prefs.dualSubtitles = checked
+            refreshOverlayIfRunning()
+        }
+
+        val switchAutoSync = findViewById<SwitchMaterial>(R.id.switchAutoSync)
+        switchAutoSync.isChecked = prefs.autoSyncMedia
+        switchAutoSync.setOnCheckedChangeListener { _, checked ->
+            prefs.autoSyncMedia = checked
+            refreshOverlayIfRunning()
+        }
+
+        val tvTextSizeLabel = findViewById<TextView>(R.id.tvTextSizeLabel)
+        val seekTextSize = findViewById<SeekBar>(R.id.seekTextSize)
+        seekTextSize.progress = (prefs.textSizeSp - 13f).toInt().coerceIn(0, 15)
+        tvTextSizeLabel.text = "Text Size: ${prefs.textSizeSp.toInt()}sp"
+        seekTextSize.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                val size = 13f + progress
+                prefs.textSizeSp = size
+                tvTextSizeLabel.text = "Text Size: ${size.toInt()}sp"
+                refreshOverlayIfRunning()
+            }
+
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+
+        val tvOpacityLabel = findViewById<TextView>(R.id.tvOpacityLabel)
+        val seekOpacity = findViewById<SeekBar>(R.id.seekOpacity)
+        seekOpacity.progress = prefs.bgOpacityPercent
+        tvOpacityLabel.text = "Background Opacity: ${prefs.bgOpacityPercent}%"
+        seekOpacity.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                prefs.bgOpacityPercent = progress
+                tvOpacityLabel.text = "Background Opacity: ${progress}%"
+                refreshOverlayIfRunning()
+            }
+
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+
+        val etApiKey = findViewById<TextInputEditText>(R.id.etApiKey)
+        etApiKey.setText(prefs.openSubtitlesApiKey)
+        etApiKey.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                prefs.openSubtitlesApiKey = s?.toString().orEmpty()
+            }
+        })
+    }
+
+    private fun setupObservers() {
+        lifecycleScope.launch {
+            SubtitleSession.overlayRunning.collectLatest { running ->
+                btnToggleOverlay.text = if (running) {
+                    "Stop Floating Subtitle"
+                } else {
+                    "Start Floating Subtitle"
+                }
+            }
+        }
+
+        lifecycleScope.launch {
+            SubtitleSession.activeMedia.collectLatest { media ->
+                if (media != null && media.title.isNotBlank()) {
+                    cardDetectedMedia.visibility = View.VISIBLE
+                    tvDetectedTitle.text = media.title
+                    val stateStr = if (media.isPlaying) "Playing" else "Paused"
+                    tvDetectedMeta.text =
+                        "${media.appName} • $stateStr • ${SubtitleParser.formatTime(media.positionMs)}"
+                } else {
+                    cardDetectedMedia.visibility = View.GONE
+                }
+            }
+        }
+    }
+
+    private fun updatePermissionUI() {
+        val hasOverlay = Settings.canDrawOverlays(this)
+        tvOverlayPermStatus.text = if (hasOverlay) {
+            "Floating Window: Ready ✓"
+        } else {
+            "Floating Window: Required"
+        }
+        tvOverlayPermStatus.setTextColor(
+            ContextCompat.getColor(
+                this,
+                if (hasOverlay) R.color.accent_green else R.color.accent_amber
+            )
+        )
+        btnGrantOverlay.visibility = if (hasOverlay) View.GONE else View.VISIBLE
+
+        val hasMedia = MediaDetectService.isNotificationAccessEnabled(this)
+        tvMediaPermStatus.text = if (hasMedia) {
+            "Auto-Detect Movie: Ready ✓"
+        } else {
+            "Auto-Detect Movie: Optional"
+        }
+        tvMediaPermStatus.setTextColor(
+            ContextCompat.getColor(
+                this,
+                if (hasMedia) R.color.accent_green else R.color.text_secondary
+            )
+        )
+        btnGrantMedia.visibility = if (hasMedia) View.GONE else View.VISIBLE
+    }
+
+    private fun searchMovies(query: String) {
+        val clean = query.trim()
+        if (clean.isEmpty()) {
+            tvStatusMessage.text = "Enter a movie or series name first."
+            return
+        }
+        setLoading(true, "Searching OpenSubtitles for \"$clean\"...")
+        lifecycleScope.launch {
+            val client = OpenSubtitlesClient(prefs.openSubtitlesApiKey)
+            val result = client.search(clean, "en")
+            setLoading(false, null)
+            result.onSuccess { list ->
+                adapter.submitList(list)
+                tvStatusMessage.text = if (list.isEmpty()) {
+                    "No English subtitles found for \"$clean\"."
+                } else {
+                    "Found ${list.size} subtitles. Tap one to translate & launch."
+                }
+            }.onFailure { err ->
+                tvStatusMessage.text = err.message ?: "Search failed."
+                Toast.makeText(this@MainActivity, err.message, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun downloadAndTranslate(item: SubtitleResult) {
+        setLoading(true, "Downloading \"${item.title}\"...")
+        lifecycleScope.launch {
+            val client = OpenSubtitlesClient(prefs.openSubtitlesApiKey)
+            val srtResult = client.downloadSrt(item.fileId)
+            srtResult.onSuccess { rawSrt ->
+                val cues = SubtitleParser.parse(rawSrt)
+                if (cues.isEmpty()) {
+                    setLoading(false, "Subtitle file was empty or unsupported.")
+                    return@launch
+                }
+                val lang = prefs.targetLanguage
+                val cacheKey = "os_${item.fileId}"
+                progressBar.isIndeterminate = false
+                progressBar.max = cues.size
+                progressBar.progress = 0
+                tvStatusMessage.text =
+                    "Translating ${cues.size} lines to ${SupportedLanguages.byCode(lang).displayName}..."
+
+                val translated = translator.translateCues(
+                    cues = cues,
+                    targetLang = lang,
+                    cacheKey = cacheKey
+                ) { done, total ->
+                    runOnUiThread {
+                        progressBar.max = total
+                        progressBar.progress = done
+                        tvStatusMessage.text = "Translating... $done / $total lines"
+                    }
+                }
+
+                SubtitleSession.setLoadedSubtitles(item.title, translated)
+                setLoading(false, "Ready! Loaded ${translated.size} translated lines.")
+                val startPos = SubtitleSession.activeMedia.value?.positionMs ?: 0L
+                ensureOverlayPermissionAndStart(startPos)
+            }.onFailure { err ->
+                setLoading(false, err.message ?: "Download failed.")
+            }
+        }
+    }
+
+    private fun importLocalSrt(uri: Uri) {
+        try {
+            val content = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                .orEmpty()
+            val cues = SubtitleParser.parse(content)
+            if (cues.isEmpty()) {
+                tvStatusMessage.text = "Could not parse any subtitles from that file."
+                return
+            }
+            val lang = prefs.targetLanguage
+            setLoading(true, "Translating ${cues.size} lines from file...")
+            progressBar.isIndeterminate = false
+            progressBar.max = cues.size
+            progressBar.progress = 0
+
+            lifecycleScope.launch {
+                val cacheKey = "local_${uri.lastPathSegment}_${cues.size}"
+                val translated = translator.translateCues(
+                    cues = cues,
+                    targetLang = lang,
+                    cacheKey = cacheKey
+                ) { done, total ->
+                    runOnUiThread {
+                        progressBar.max = total
+                        progressBar.progress = done
+                        tvStatusMessage.text = "Translating... $done / $total lines"
+                    }
+                }
+                SubtitleSession.setLoadedSubtitles(uri.lastPathSegment ?: "Imported Subtitle", translated)
+                setLoading(false, "Ready! Loaded ${translated.size} translated lines.")
+                val startPos = SubtitleSession.activeMedia.value?.positionMs ?: 0L
+                ensureOverlayPermissionAndStart(startPos)
+            }
+        } catch (e: Exception) {
+            setLoading(false, "Failed to read file: ${e.message}")
+        }
+    }
+
+    private fun loadDemoAndLaunch() {
+        val cues = SubtitleParser.parse(SubtitleParser.demoSrt())
+        val lang = prefs.targetLanguage
+        setLoading(true, "Translating demo subtitles...")
+        lifecycleScope.launch {
+            val translated = translator.translateCues(
+                cues = cues,
+                targetLang = lang,
+                cacheKey = "popsub_demo_v1"
+            )
+            SubtitleSession.setLoadedSubtitles("PopSub Demo", translated)
+            setLoading(false, "Demo loaded! Floating subtitle launched.")
+            ensureOverlayPermissionAndStart(0L)
+        }
+    }
+
+    private fun ensureOverlayPermissionAndStart(startPosMs: Long = -1L) {
+        if (!Settings.canDrawOverlays(this)) {
+            Toast.makeText(this, "Please enable Floating Window permission first.", Toast.LENGTH_LONG)
+                .show()
+            btnGrantOverlay.performClick()
+            return
+        }
+        SubtitleOverlayService.start(this, startPosMs)
+    }
+
+    private fun refreshOverlayIfRunning() {
+        if (SubtitleSession.overlayRunning.value) {
+            SubtitleOverlayService.refresh(this)
+        }
+    }
+
+    private fun setLoading(loading: Boolean, message: String?) {
+        progressBar.visibility = if (loading) View.VISIBLE else View.GONE
+        progressBar.isIndeterminate = loading
+        if (message != null) {
+            tvStatusMessage.text = message
+        }
+    }
+
+    private fun requestPostNotificationsIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notificationPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
+}
