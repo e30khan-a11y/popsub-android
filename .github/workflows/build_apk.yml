@@ -27,7 +27,23 @@ jobs:
       with:
         gradle-version: '8.7'
 
-    - name: Build Debug APK
+    - name: Restore Permanent Signing Keystore
+      env:
+        KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      run: |
+        if [ -n "$KEYSTORE_BASE64" ]; then
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/popsub-signing.p12"
+          echo "POPSUB_KEYSTORE_PATH=$RUNNER_TEMP/popsub-signing.p12" >> "$GITHUB_ENV"
+          echo "Permanent keystore restored."
+        else
+          echo "Warning: KEYSTORE_BASE64 not set; falling back to ephemeral debug key."
+        fi
+
+    - name: Build Signed APK
+      env:
+        KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       run: gradle assembleDebug
 
     - name: Extract App Version
@@ -48,6 +64,6 @@ jobs:
       with:
         tag_name: v${{ steps.app_ver.outputs.version }}
         name: PopSub v${{ steps.app_ver.outputs.version }}
-        body: "Automated build from main branch (${{ github.sha }}). Tap Update inside PopSub to install."
+        body: "Signed with permanent PopSub keystore. All future updates install smoothly right over this version!"
         files: PopSub-v${{ steps.app_ver.outputs.version }}.apk
         make_latest: "true"

@@ -3,6 +3,16 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val ciKeystorePath: String? = System.getenv("POPSUB_KEYSTORE_PATH")
+val ciKeystorePass: String? = System.getenv("KEYSTORE_PASSWORD")
+val ciKeyAlias: String? = System.getenv("KEY_ALIAS")
+val ciKeyPass: String? = System.getenv("KEY_PASSWORD")
+val hasCiSigning = !ciKeystorePath.isNullOrBlank() &&
+    !ciKeystorePass.isNullOrBlank() &&
+    !ciKeyAlias.isNullOrBlank() &&
+    !ciKeyPass.isNullOrBlank() &&
+    file(ciKeystorePath).exists()
+
 android {
     namespace = "com.popsub.app"
     compileSdk = 34
@@ -11,15 +21,35 @@ android {
         applicationId = "com.popsub.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.2.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        if (hasCiSigning) {
+            create("popsub") {
+                storeFile = file(ciKeystorePath!!)
+                storePassword = ciKeystorePass
+                storeType = "PKCS12"
+                keyAlias = ciKeyAlias
+                keyPassword = ciKeyPass
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (hasCiSigning) {
+                signingConfig = signingConfigs.getByName("popsub")
+            }
+        }
         release {
             isMinifyEnabled = false
+            if (hasCiSigning) {
+                signingConfig = signingConfigs.getByName("popsub")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
