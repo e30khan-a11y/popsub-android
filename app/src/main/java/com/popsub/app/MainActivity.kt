@@ -145,7 +145,68 @@ class MainActivity : AppCompatActivity() {
         val rvResults = findViewById<RecyclerView>(R.id.rvResults)
 
         btnCheckUpdate.setOnClickListener {
-            checkAppUpdate(manual = true)
+            updatePermissionUI()
+            MediaDetectService.tryPollNow(this)
+            updateLivePreview()
+            Toast.makeText(this, "Refreshed ✓", Toast.LENGTH_SHORT).show()
+        }
+
+        val etSubUserEmail = findViewById<TextInputEditText>(R.id.etSubUserEmail)
+        val btnSubSignIn = findViewById<MaterialButton>(R.id.btnSubSignIn)
+        val tvSubPlanStatus = findViewById<TextView>(R.id.tvSubPlanStatus)
+        val btnSubSubscribe = findViewById<MaterialButton>(R.id.btnSubSubscribe)
+        val etSubPromoCode = findViewById<TextInputEditText>(R.id.etSubPromoCode)
+        val btnSubRedeem = findViewById<MaterialButton>(R.id.btnSubRedeem)
+
+        fun syncSubAccountUI() {
+            etSubUserEmail.setText(prefs.userEmail)
+            if (prefs.vipUnlocked) {
+                tvSubPlanStatus.text = "👑 VIP Unlimited Active — All Pro features unlocked!"
+                btnSubSubscribe.text = "👑 Pro Plan Active"
+            } else {
+                val acct = if (prefs.userEmail.isNotBlank()) " (${prefs.userEmail})" else ""
+                tvSubPlanStatus.text = "🎁 1 Month Free Trial • Then $10/year$acct"
+                btnSubSubscribe.text = "Start 1-Month Free Trial ($10/year)"
+            }
+        }
+        syncSubAccountUI()
+
+        btnSubSignIn.setOnClickListener {
+            val email = etSubUserEmail.text?.toString()?.trim().orEmpty()
+            if (email.contains("@")) {
+                prefs.userEmail = email
+                syncSubAccountUI()
+                Toast.makeText(this, "Signed in as $email", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this, "Enter a valid Google / email address.", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        btnSubSubscribe.setOnClickListener {
+            if (prefs.vipUnlocked) {
+                Toast.makeText(this, "AuraSubtitle Pro is already active!", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(this, "1-Month Free Trial ($10/yr) via Google Play Billing — or enter promo code below.", Toast.LENGTH_LONG).show()
+            }
+        }
+
+        btnSubRedeem.setOnClickListener {
+            val code = etSubPromoCode.text?.toString()?.trim()?.lowercase().orEmpty()
+            when (code) {
+                "ehsunny" -> {
+                    prefs.vipUnlocked = true
+                    etSubPromoCode.setText("")
+                    syncSubAccountUI()
+                    Toast.makeText(this, "👑 VIP Unlimited unlocked!", Toast.LENGTH_SHORT).show()
+                }
+                "nosub" -> {
+                    prefs.vipUnlocked = false
+                    etSubPromoCode.setText("")
+                    syncSubAccountUI()
+                    Toast.makeText(this, "🔒 Subscription closed (Preview Mode).", Toast.LENGTH_SHORT).show()
+                }
+                else -> Toast.makeText(this, "Invalid access code.", Toast.LENGTH_SHORT).show()
+            }
         }
 
         adapter = SubtitleResultAdapter { result ->

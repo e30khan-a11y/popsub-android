@@ -42,4 +42,12 @@ class PrefsManager(context: Context) {
     var textColorIndex: Int
         get() = prefs.getInt("text_color_idx", 0)
         set(value) = prefs.edit().putInt("text_color_idx", value).apply()
+
+    var userEmail: String
+        get() = prefs.getString("user_email", "")?.trim() ?: ""
+        set(value) = prefs.edit().putString("user_email", value.trim()).apply()
+
+    var vipUnlocked: Boolean
+        get() = prefs.getBoolean("vip_unlocked", false)
+        set(value) = prefs.edit().putBoolean("vip_unlocked", value).apply()
 }
