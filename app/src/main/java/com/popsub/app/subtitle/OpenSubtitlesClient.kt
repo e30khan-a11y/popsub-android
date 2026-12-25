@@ -20,7 +20,7 @@ class OpenSubtitlesClient(private val apiKey: String = "") {
     private val baseUrl = "https://api.opensubtitles.com/api/v1"
     private val cinemetaBase = "https://v3-cinemeta.strem.io/catalog"
     private val publicSubsBase = "https://opensubtitles-v3.strem.io/subtitles"
-    private val userAgent = "PopSub v1.0.0"
+    private val userAgent = "AuraSubtitle v1.3.0"
 
     private val episodeRegex = Regex("""(?i)\bS(\d{1,2})\s*E(\d{1,2})\b""")
 

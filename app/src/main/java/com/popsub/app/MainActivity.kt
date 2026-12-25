@@ -54,6 +54,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnGrantOverlay: MaterialButton
     private lateinit var tvMediaPermStatus: TextView
     private lateinit var btnGrantMedia: MaterialButton
+    private lateinit var tvPermsAllReady: TextView
+    private lateinit var previewSubtitleBox: LinearLayout
+    private lateinit var tvPreviewTranslated: TextView
+    private lateinit var tvPreviewOriginal: TextView
 
     private lateinit var cardDetectedMedia: LinearLayout
     private lateinit var tvDetectedTitle: TextView
@@ -103,6 +107,12 @@ class MainActivity : AppCompatActivity() {
         btnGrantOverlay = findViewById(R.id.btnGrantOverlay)
         tvMediaPermStatus = findViewById(R.id.tvMediaPermStatus)
         btnGrantMedia = findViewById(R.id.btnGrantMedia)
+        tvPermsAllReady = findViewById(R.id.tvPermsAllReady)
+        previewSubtitleBox = findViewById(R.id.previewSubtitleBox)
+        tvPreviewTranslated = findViewById(R.id.tvPreviewTranslated)
+        tvPreviewOriginal = findViewById(R.id.tvPreviewOriginal)
+        findViewById<TextView>(R.id.tvAppVersion).text =
+            "v${currentVersionName()} • Floating Subtitle Translator & Sync"
 
         cardDetectedMedia = findViewById(R.id.cardDetectedMedia)
         tvDetectedTitle = findViewById(R.id.tvDetectedTitle)
@@ -204,6 +214,7 @@ class MainActivity : AppCompatActivity() {
         switchDual.isChecked = prefs.dualSubtitles
         switchDual.setOnCheckedChangeListener { _, checked ->
             prefs.dualSubtitles = checked
+            updateLivePreview()
             refreshOverlayIfRunning()
         }
 
@@ -223,6 +234,7 @@ class MainActivity : AppCompatActivity() {
                 val size = 13f + progress
                 prefs.textSizeSp = size
                 tvTextSizeLabel.text = "Text Size: ${size.toInt()}sp"
+                updateLivePreview()
                 refreshOverlayIfRunning()
             }
 
@@ -238,12 +250,15 @@ class MainActivity : AppCompatActivity() {
             override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
                 prefs.bgOpacityPercent = progress
                 tvOpacityLabel.text = "Background Opacity: ${progress}%"
+                updateLivePreview()
                 refreshOverlayIfRunning()
             }
 
             override fun onStartTrackingTouch(sb: SeekBar?) {}
             override fun onStopTrackingTouch(sb: SeekBar?) {}
         })
+
+        updateLivePreview()
 
         val etApiKey = findViewById<TextInputEditText>(R.id.etApiKey)
         etApiKey.setText(prefs.openSubtitlesApiKey)
@@ -310,6 +325,21 @@ class MainActivity : AppCompatActivity() {
             )
         )
         btnGrantMedia.visibility = if (hasMedia) View.GONE else View.VISIBLE
+        tvPermsAllReady.visibility = if (hasOverlay && hasMedia) View.VISIBLE else View.GONE
+    }
+
+    private fun updateLivePreview() {
+        tvPreviewTranslated.textSize = prefs.textSizeSp
+        tvPreviewOriginal.textSize = (prefs.textSizeSp - 4f).coerceAtLeast(11f)
+        tvPreviewOriginal.visibility = if (prefs.dualSubtitles) View.VISIBLE else View.GONE
+        val alpha = ((prefs.bgOpacityPercent / 100f) * 255).toInt().coerceIn(0, 255)
+        val bg = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+            cornerRadius = 24f
+            setColor(android.graphics.Color.argb(alpha, 0, 0, 0))
+            setStroke(2, android.graphics.Color.parseColor("#232F4D"))
+        }
+        previewSubtitleBox.background = bg
     }
 
     private fun searchMovies(query: String) {
@@ -426,7 +456,7 @@ class MainActivity : AppCompatActivity() {
                 targetLang = lang,
                 cacheKey = "popsub_demo_v1"
             )
-            SubtitleSession.setLoadedSubtitles("PopSub Demo", translated)
+            SubtitleSession.setLoadedSubtitles("AuraSubtitle Demo", translated)
             setLoading(false, "Demo loaded! Floating subtitle launched.")
             ensureOverlayPermissionAndStart(0L)
         }

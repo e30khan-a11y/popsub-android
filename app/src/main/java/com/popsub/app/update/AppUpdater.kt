@@ -36,7 +36,7 @@ object AppUpdater {
                 val req = Request.Builder()
                     .url(LATEST_RELEASE_API)
                     .header("Accept", "application/vnd.github+json")
-                    .header("User-Agent", "PopSub-Updater")
+                    .header("User-Agent", "AuraSubtitle-Updater")
                     .get()
                     .build()
 
@@ -105,7 +105,7 @@ object AppUpdater {
 
             val dir = File(context.cacheDir, "updates")
             if (!dir.exists()) dir.mkdirs()
-            val apkFile = File(dir, "PopSub-${info.versionName}.apk")
+            val apkFile = File(dir, "AuraSubtitle-${info.versionName}.apk")
 
             client.newCall(req).execute().use { response ->
                 if (!response.isSuccessful) {

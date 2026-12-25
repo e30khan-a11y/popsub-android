@@ -432,7 +432,7 @@ class SubtitleOverlayService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "PopSub Floating Subtitles",
+                "AuraSubtitle Floating Subtitles",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
                 description = "Keeps translated floating subtitles running over video apps."
@@ -460,7 +460,7 @@ class SubtitleOverlayService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_popsub_logo)
-            .setContentTitle("PopSub Running")
+            .setContentTitle("AuraSubtitle Running")
             .setContentText(movie)
             .setContentIntent(openIntent)
             .setOngoing(true)
