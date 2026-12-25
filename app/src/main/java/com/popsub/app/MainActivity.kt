@@ -159,10 +159,7 @@ class MainActivity : AppCompatActivity() {
         val rvResults = findViewById<RecyclerView>(R.id.rvResults)
 
         btnCheckUpdate.setOnClickListener {
-            updatePermissionUI()
-            MediaDetectService.tryPollNow(this)
-            updateLivePreview()
-            Toast.makeText(this, "Refreshed ✓", Toast.LENGTH_SHORT).show()
+            checkAppUpdate(manual = true)
         }
 
         val btnSubSignIn = findViewById<MaterialButton>(R.id.btnSubSignIn)
