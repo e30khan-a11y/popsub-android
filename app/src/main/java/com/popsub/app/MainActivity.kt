@@ -70,6 +70,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnToggleOverlay: MaterialButton
 
     private var lastBackPressMs = 0L
+    private var billingManager: com.popsub.app.billing.PlayBillingManager? = null
+    private var onBillingUpdated: (() -> Unit)? = null
     private var onGoogleAccountPicked: ((String) -> Unit)? = null
 
     private val googleAccountPickerLauncher = registerForActivityResult(
@@ -128,6 +130,12 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         updatePermissionUI()
         MediaDetectService.tryPollNow(this)
+        billingManager?.queryActiveSubscriptions()
+    }
+
+    override fun onDestroy() {
+        billingManager?.endConnection()
+        super.onDestroy()
     }
 
     private fun bindViews() {
@@ -182,7 +190,20 @@ class MainActivity : AppCompatActivity() {
             }
         }
         onGoogleAccountPicked = { syncSubAccountUI() }
+        onBillingUpdated = { syncSubAccountUI() }
         syncSubAccountUI()
+
+        billingManager = com.popsub.app.billing.PlayBillingManager(this) { isSub, msg ->
+            runOnUiThread {
+                if (isSub) {
+                    prefs.vipUnlocked = true
+                    onBillingUpdated?.invoke()
+                }
+                if (!msg.isNullOrBlank()) {
+                    Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+                }
+            }
+        }.also { it.connect() }
 
         btnSubSignIn.setOnClickListener {
             try {
@@ -205,7 +226,7 @@ class MainActivity : AppCompatActivity() {
             if (prefs.vipUnlocked) {
                 Toast.makeText(this, "AuraSubtitle Pro is already active!", Toast.LENGTH_SHORT).show()
             } else {
-                Toast.makeText(this, "1-Month Free Trial ($10/yr) via Google Play Billing — or enter promo code below.", Toast.LENGTH_LONG).show()
+                billingManager?.launchSubscription(this)
             }
         }
 
