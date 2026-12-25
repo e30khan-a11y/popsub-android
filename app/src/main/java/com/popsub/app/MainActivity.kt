@@ -70,6 +70,20 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnToggleOverlay: MaterialButton
 
     private var lastBackPressMs = 0L
+    private var onGoogleAccountPicked: ((String) -> Unit)? = null
+
+    private val googleAccountPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        if (res.resultCode == RESULT_OK) {
+            val email = res.data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME)?.trim().orEmpty()
+            if (email.isNotEmpty()) {
+                prefs.userEmail = email
+                onGoogleAccountPicked?.invoke(email)
+                Toast.makeText(this, "Signed in with $email", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     private val pickSrtLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -151,35 +165,43 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Refreshed ✓", Toast.LENGTH_SHORT).show()
         }
 
-        val etSubUserEmail = findViewById<TextInputEditText>(R.id.etSubUserEmail)
         val btnSubSignIn = findViewById<MaterialButton>(R.id.btnSubSignIn)
+        val btnSubSignOut = findViewById<MaterialButton>(R.id.btnSubSignOut)
         val tvSubPlanStatus = findViewById<TextView>(R.id.tvSubPlanStatus)
         val btnSubSubscribe = findViewById<MaterialButton>(R.id.btnSubSubscribe)
         val etSubPromoCode = findViewById<TextInputEditText>(R.id.etSubPromoCode)
         val btnSubRedeem = findViewById<MaterialButton>(R.id.btnSubRedeem)
 
         fun syncSubAccountUI() {
-            etSubUserEmail.setText(prefs.userEmail)
+            val hasEmail = prefs.userEmail.isNotBlank()
+            btnSubSignIn.text = if (hasEmail) "Google: ${prefs.userEmail}" else "Continue with Google (Gmail)"
+            btnSubSignOut.visibility = if (hasEmail) View.VISIBLE else View.GONE
             if (prefs.vipUnlocked) {
                 tvSubPlanStatus.text = "👑 VIP Unlimited Active — All Pro features unlocked!"
                 btnSubSubscribe.text = "👑 Pro Plan Active"
             } else {
-                val acct = if (prefs.userEmail.isNotBlank()) " (${prefs.userEmail})" else ""
-                tvSubPlanStatus.text = "🎁 1 Month Free Trial • Then $10/year$acct"
+                tvSubPlanStatus.text = "🎁 1 Month Free Trial • Then $10/year"
                 btnSubSubscribe.text = "Start 1-Month Free Trial ($10/year)"
             }
         }
+        onGoogleAccountPicked = { syncSubAccountUI() }
         syncSubAccountUI()
 
         btnSubSignIn.setOnClickListener {
-            val email = etSubUserEmail.text?.toString()?.trim().orEmpty()
-            if (email.contains("@")) {
-                prefs.userEmail = email
-                syncSubAccountUI()
-                Toast.makeText(this, "Signed in as $email", Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(this, "Enter a valid Google / email address.", Toast.LENGTH_SHORT).show()
+            try {
+                val intent = android.accounts.AccountManager.newChooseAccountIntent(
+                    null, null, arrayOf("com.google"), null, null, null, null
+                )
+                googleAccountPickerLauncher.launch(intent)
+            } catch (_: Exception) {
+                Toast.makeText(this, "No Google account picker available on this device.", Toast.LENGTH_LONG).show()
             }
+        }
+
+        btnSubSignOut.setOnClickListener {
+            prefs.userEmail = ""
+            syncSubAccountUI()
+            Toast.makeText(this, "Signed out.", Toast.LENGTH_SHORT).show()
         }
 
         btnSubSubscribe.setOnClickListener {
