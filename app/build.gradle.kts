@@ -15,14 +15,14 @@ val hasCiSigning = !ciKeystorePath.isNullOrBlank() &&
 
 android {
     namespace = "com.popsub.app"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.popsub.app"
         minSdk = 26
-        targetSdk = 34
-        versionCode = 20
-        versionName = "1.4.3"
+        targetSdk = 35
+        versionCode = 21
+        versionName = "1.5.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

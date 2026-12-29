@@ -27,6 +27,7 @@ import android.widget.LinearLayout
 import android.widget.NumberPicker
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import com.popsub.app.MainActivity
 import com.popsub.app.R
@@ -77,7 +78,7 @@ class SubtitleOverlayService : Service() {
             val dt = if (lastTickMs > 0L) (now - lastTickMs).coerceIn(0L, 1000L) else 0L
             lastTickMs = now
 
-            if (prefs.autoSyncMedia && now - lastMediaPollMs >= 1200L) {
+            if (prefs.isAutoSyncEffective && now - lastMediaPollMs >= 1200L) {
                 lastMediaPollMs = now
                 val media = MediaDetectService.tryPollNow(this@SubtitleOverlayService)
                 if (media != null && media.positionMs > 0L) {
@@ -246,12 +247,20 @@ class SubtitleOverlayService : Service() {
         }
 
         btnDual?.setOnClickListener {
+            if (!prefs.vipUnlocked) {
+                Toast.makeText(this, "👑 Dual Subtitles is a Pro feature. Upgrade in AuraSubtitle!", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
             prefs.dualSubtitles = !prefs.dualSubtitles
             applyStylePrefs()
             renderCue()
         }
 
         btnColor?.setOnClickListener {
+            if (!prefs.vipUnlocked) {
+                Toast.makeText(this, "👑 Custom Subtitle Color is a Pro feature. Upgrade in AuraSubtitle!", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
             showOverlayColorPickerDialog()
         }
 
@@ -559,8 +568,9 @@ class SubtitleOverlayService : Service() {
         tvOriginal?.textSize = (prefs.textSizeSp - 4f).coerceAtLeast(11f)
         tvOriginal?.textDirection =
             if (secLang.isRtl) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
-        tvOriginal?.visibility = if (prefs.dualSubtitles) View.INVISIBLE else View.GONE
-        btnDual?.alpha = if (prefs.dualSubtitles) 1f else 0.45f
+        tvOriginal?.visibility = if (prefs.isDualEffective) View.INVISIBLE else View.GONE
+        btnDual?.alpha = if (prefs.isDualEffective) 1f else 0.45f
+        btnColor?.alpha = if (prefs.vipUnlocked) 1f else 0.55f
         btnOpacity?.text = "BG ${prefs.bgOpacityPercent}%"
 
         // Completely borderless background (0%, 20%, 40%, 60%, 80%, 100%)
@@ -584,7 +594,7 @@ class SubtitleOverlayService : Service() {
 
         if (cues.isEmpty()) {
             tvTranslated?.text = "No subtitle loaded — tap Home to load a movie."
-            if (prefs.dualSubtitles) {
+            if (prefs.isDualEffective) {
                 tvOriginal?.visibility = View.INVISIBLE
             }
         } else if (cue != null) {
@@ -595,7 +605,7 @@ class SubtitleOverlayService : Service() {
                 cue.secondaryText.ifBlank { cue.originalText }
             }
             tvTranslated?.text = primary
-            if (prefs.dualSubtitles) {
+            if (prefs.isDualEffective) {
                 if (secondary.isNotBlank() && secondary != primary) {
                     tvOriginal?.visibility = View.VISIBLE
                     tvOriginal?.text = secondary
@@ -610,7 +620,7 @@ class SubtitleOverlayService : Service() {
         } else {
             // Keep lines allocated with blank text so screen position stays rock-solid
             tvTranslated?.text = ""
-            if (prefs.dualSubtitles) {
+            if (prefs.isDualEffective) {
                 tvOriginal?.visibility = View.INVISIBLE
                 tvOriginal?.text = " "
             } else {

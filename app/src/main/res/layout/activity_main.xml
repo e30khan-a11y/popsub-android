@@ -7,6 +7,7 @@
     android:orientation="vertical">
 
     <ScrollView
+        android:id="@+id/mainScrollView"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
@@ -54,18 +55,10 @@
                         android:id="@+id/tvAppVersion"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="v1.3.0 • Floating Subtitle Translator &amp; Sync"
+                        android:text="v1.5.0 • Floating Subtitle Translator &amp; Sync"
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp" />
                 </LinearLayout>
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnCheckUpdate"
-                    style="@style/Widget.Material3.Button.TonalButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:text="Update"
-                    android:textSize="11sp" />
             </LinearLayout>
 
             <!-- Permissions Card -->
@@ -374,7 +367,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Dual Subtitles (2 Languages)"
+                    android:text="👑 Dual Subtitles (2 Languages) — Pro"
                     android:textColor="@color/text_primary"
                     android:textSize="13sp" />
 
@@ -403,7 +396,7 @@
                     android:id="@+id/switchAutoSync"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Auto-Sync with Video Player"
+                    android:text="👑 Auto-Sync with Video Player — Pro"
                     android:textColor="@color/text_primary"
                     android:textSize="13sp" />
 
@@ -450,11 +443,12 @@
                     android:textStyle="bold" />
 
                 <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/tilGeminiApiKey"
                     style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:hint="Google Gemini AI API Key (optional for AI translation)"
+                    android:hint="👑 Google Gemini AI API Key (Pro)"
                     app:endIconMode="password_toggle">
 
                     <com.google.android.material.textfield.TextInputEditText
@@ -497,8 +491,9 @@
 
             </LinearLayout>
 
-            <!-- 4. Account & Pro Subscription Card (1 Month Free · $10/yr) -->
+            <!-- 4. Account & Pro Subscription Card (Free vs Pro · $10/yr or $20 Lifetime) -->
             <LinearLayout
+                android:id="@+id/cardProPlan"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
@@ -523,6 +518,51 @@
                     android:textColor="@color/accent_green"
                     android:textSize="12.5sp"
                     android:textStyle="bold" />
+
+                <!-- Free vs Pro Feature Comparison -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="#0F172A"
+                    android:orientation="vertical"
+                    android:padding="12dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="FREE PLAN"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:lineSpacingExtra="3dp"
+                        android:text="✓ Online subtitle search &amp; local .SRT import\n✓ Built-in Google Translate (15+ languages)\n✓ Floating window, 7 font sizes, 0–100% opacity &amp; direct HH:MM:SS time jump"
+                        android:textColor="#CBD5E1"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="👑 PRO PLAN ($10/yr · 1 Month Free · or $20 Lifetime)"
+                        android:textColor="#FDE047"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:lineSpacingExtra="3dp"
+                        android:text="★ Dual Subtitles (any 2 languages at once)\n★ Auto-Sync with Video Players\n★ Google Gemini AI natural cinema translation\n★ Custom RGB Subtitle Color Picker"
+                        android:textColor="#FFFFFF"
+                        android:textSize="12sp" />
+                </LinearLayout>
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -570,38 +610,6 @@
                     android:text="👑 Unlock Lifetime — $20 One-Time"
                     android:textSize="13sp"
                     android:textStyle="bold" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <com.google.android.material.textfield.TextInputLayout
-                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:hint="Access / Promo Code">
-
-                        <com.google.android.material.textfield.TextInputEditText
-                            android:id="@+id/etSubPromoCode"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:inputType="text"
-                            android:maxLines="1"
-                            android:textColor="@color/text_primary" />
-                    </com.google.android.material.textfield.TextInputLayout>
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnSubRedeem"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="52dp"
-                        android:layout_marginStart="8dp"
-                        android:text="Apply" />
-                </LinearLayout>
             </LinearLayout>
 
             <View

@@ -100,6 +100,7 @@ class PrefsManager(context: Context) {
         set(value) = prefs.edit().putInt("custom_text_color", value).apply()
 
     fun effectiveTextColor(): Int {
+        if (!vipUnlocked) return 0xFFFFFFFF.toInt()
         if (useCustomTextColor) return customTextColor
         val palette = intArrayOf(
             0xFFFFFFFF.toInt(), // White
@@ -109,6 +110,15 @@ class PrefsManager(context: Context) {
         )
         return palette[textColorIndex.coerceIn(0, palette.lastIndex)]
     }
+
+    val isDualEffective: Boolean
+        get() = vipUnlocked && dualSubtitles
+
+    val isAutoSyncEffective: Boolean
+        get() = vipUnlocked && autoSyncMedia
+
+    val effectiveGeminiApiKey: String
+        get() = if (vipUnlocked) geminiApiKey else ""
 
     var userEmail: String
         get() = prefs.getString("user_email", "")?.trim() ?: ""

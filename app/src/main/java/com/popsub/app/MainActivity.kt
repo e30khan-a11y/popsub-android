@@ -39,8 +39,6 @@ import com.popsub.app.subtitle.OpenSubtitlesClient
 import com.popsub.app.subtitle.SubtitleParser
 import com.popsub.app.subtitle.SubtitleTranslator
 import com.popsub.app.ui.SubtitleResultAdapter
-import com.popsub.app.update.AppUpdater
-import com.popsub.app.update.UpdateInfo
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -164,27 +162,20 @@ class MainActivity : AppCompatActivity() {
         val btnSearch = findViewById<MaterialButton>(R.id.btnSearch)
         val btnImportSrt = findViewById<MaterialButton>(R.id.btnImportSrt)
         btnDemoMode = findViewById(R.id.btnDemoMode)
-        val btnCheckUpdate = findViewById<MaterialButton>(R.id.btnCheckUpdate)
         val rvResults = findViewById<RecyclerView>(R.id.rvResults)
-
-        btnCheckUpdate.setOnClickListener {
-            checkAppUpdate(manual = true)
-        }
 
         val btnSubSignIn = findViewById<MaterialButton>(R.id.btnSubSignIn)
         val btnSubSignOut = findViewById<MaterialButton>(R.id.btnSubSignOut)
         val tvSubPlanStatus = findViewById<TextView>(R.id.tvSubPlanStatus)
         val btnSubSubscribe = findViewById<MaterialButton>(R.id.btnSubSubscribe)
         val btnSubLifetime = findViewById<MaterialButton>(R.id.btnSubLifetime)
-        val etSubPromoCode = findViewById<TextInputEditText>(R.id.etSubPromoCode)
-        val btnSubRedeem = findViewById<MaterialButton>(R.id.btnSubRedeem)
 
         fun syncSubAccountUI() {
             val hasEmail = prefs.userEmail.isNotBlank()
             btnSubSignIn.text = if (hasEmail) "Google: ${prefs.userEmail}" else "Continue with Google (Gmail)"
             btnSubSignOut.visibility = if (hasEmail) View.VISIBLE else View.GONE
             if (prefs.vipUnlocked) {
-                tvSubPlanStatus.text = "👑 VIP Unlimited Active — All Pro features unlocked!"
+                tvSubPlanStatus.text = "👑 Pro Plan Active — Dual Sub, Auto-Sync, Gemini AI & Custom Colors unlocked!"
                 btnSubSubscribe.text = "👑 Pro Plan Active"
                 btnSubLifetime.visibility = View.GONE
             } else {
@@ -192,6 +183,7 @@ class MainActivity : AppCompatActivity() {
                 btnSubSubscribe.text = "Start 1-Month Free Trial (\$10/year)"
                 btnSubLifetime.visibility = View.VISIBLE
             }
+            syncProFeatureGates()
         }
         onGoogleAccountPicked = { syncSubAccountUI() }
         onBillingUpdated = { syncSubAccountUI() }
@@ -239,25 +231,6 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "AuraSubtitle Pro is already active!", Toast.LENGTH_SHORT).show()
             } else {
                 billingManager?.launchLifetimePurchase(this)
-            }
-        }
-
-        btnSubRedeem.setOnClickListener {
-            val code = etSubPromoCode.text?.toString()?.trim()?.lowercase().orEmpty()
-            when (code) {
-                "ehsunny" -> {
-                    prefs.vipUnlocked = true
-                    etSubPromoCode.setText("")
-                    syncSubAccountUI()
-                    Toast.makeText(this, "👑 VIP Unlimited unlocked!", Toast.LENGTH_SHORT).show()
-                }
-                "nosub" -> {
-                    prefs.vipUnlocked = false
-                    etSubPromoCode.setText("")
-                    syncSubAccountUI()
-                    Toast.makeText(this, "🔒 Subscription closed (Preview Mode).", Toast.LENGTH_SHORT).show()
-                }
-                else -> Toast.makeText(this, "Invalid access code.", Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -365,9 +338,14 @@ class MainActivity : AppCompatActivity() {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
 
-        switchDual.isChecked = prefs.dualSubtitles
-        layoutDualLang.visibility = if (prefs.dualSubtitles) View.VISIBLE else View.GONE
+        switchDual.isChecked = prefs.isDualEffective
+        layoutDualLang.visibility = if (prefs.isDualEffective) View.VISIBLE else View.GONE
         switchDual.setOnCheckedChangeListener { _, checked ->
+            if (checked && !prefs.vipUnlocked) {
+                switchDual.isChecked = false
+                promptUpgradePro("Dual Subtitles (2 Languages)")
+                return@setOnCheckedChangeListener
+            }
             prefs.dualSubtitles = checked
             layoutDualLang.visibility = if (checked) View.VISIBLE else View.GONE
             updateLivePreview()
@@ -375,8 +353,13 @@ class MainActivity : AppCompatActivity() {
         }
 
         val switchAutoSync = findViewById<SwitchMaterial>(R.id.switchAutoSync)
-        switchAutoSync.isChecked = prefs.autoSyncMedia
+        switchAutoSync.isChecked = prefs.isAutoSyncEffective
         switchAutoSync.setOnCheckedChangeListener { _, checked ->
+            if (checked && !prefs.vipUnlocked) {
+                switchAutoSync.isChecked = false
+                promptUpgradePro("Auto-Sync with Video Player")
+                return@setOnCheckedChangeListener
+            }
             prefs.autoSyncMedia = checked
             refreshOverlayIfRunning()
         }
@@ -426,13 +409,18 @@ class MainActivity : AppCompatActivity() {
         val tvAiEngineInfo = findViewById<TextView>(R.id.tvAiEngineInfo)
         val etGeminiApiKey = findViewById<TextInputEditText>(R.id.etGeminiApiKey)
         fun updateAiEngineLabel(key: String) {
-            tvAiEngineInfo.text = if (key.trim().length > 10) {
-                "Engine: ✨ Google Gemini AI (Active)"
-            } else {
-                "Engine: ⚡ Built-in Google Translate (Free)"
+            tvAiEngineInfo.text = when {
+                !prefs.vipUnlocked -> "Engine: ⚡ Built-in Google Translate (Free) • 👑 Gemini AI is Pro"
+                key.trim().length > 10 -> "Engine: ✨ Google Gemini AI (Active)"
+                else -> "Engine: ⚡ Built-in Google Translate (Free)"
             }
         }
         etGeminiApiKey.setText(prefs.geminiApiKey)
+        etGeminiApiKey.isFocusable = prefs.vipUnlocked
+        etGeminiApiKey.isFocusableInTouchMode = prefs.vipUnlocked
+        etGeminiApiKey.setOnClickListener {
+            if (!prefs.vipUnlocked) promptUpgradePro("Google Gemini AI API Translation")
+        }
         updateAiEngineLabel(prefs.geminiApiKey)
         etGeminiApiKey.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -457,6 +445,8 @@ class MainActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.btnApiGuide).setOnClickListener {
             startActivity(Intent(this, ApiGuideActivity::class.java))
         }
+
+        syncProFeatureGates()
     }
 
     private fun setupObservers() {
@@ -521,12 +511,54 @@ class MainActivity : AppCompatActivity() {
         tvPermsAllReady.visibility = if (hasOverlay && hasMedia) View.VISIBLE else View.GONE
     }
 
+    private fun promptUpgradePro(featureName: String) {
+        Toast.makeText(
+            this,
+            "👑 $featureName is a Pro feature. Start your 1-month free trial (\$10/yr) or \$20 Lifetime below!",
+            Toast.LENGTH_LONG
+        ).show()
+        val scroll = findViewById<android.widget.ScrollView>(R.id.mainScrollView)
+        val proCard = findViewById<View>(R.id.cardProPlan)
+        scroll?.post { scroll.smoothScrollTo(0, proCard.top) }
+    }
+
+    private fun syncProFeatureGates() {
+        val isPro = prefs.vipUnlocked
+        val switchDual = findViewById<SwitchMaterial?>(R.id.switchDual)
+        val layoutDualLang = findViewById<View?>(R.id.layoutDualLang)
+        val switchAutoSync = findViewById<SwitchMaterial?>(R.id.switchAutoSync)
+        val etGemini = findViewById<TextInputEditText?>(R.id.etGeminiApiKey)
+        val tvAi = findViewById<TextView?>(R.id.tvAiEngineInfo)
+
+        if (switchDual != null) {
+            switchDual.isChecked = prefs.isDualEffective
+            layoutDualLang?.visibility = if (prefs.isDualEffective) View.VISIBLE else View.GONE
+        }
+        if (switchAutoSync != null) {
+            switchAutoSync.isChecked = prefs.isAutoSyncEffective
+        }
+        if (etGemini != null) {
+            etGemini.isFocusable = isPro
+            etGemini.isFocusableInTouchMode = isPro
+            etGemini.alpha = if (isPro) 1f else 0.55f
+        }
+        if (tvAi != null) {
+            tvAi.text = when {
+                !isPro -> "Engine: ⚡ Built-in Google Translate (Free) • 👑 Gemini AI is Pro"
+                prefs.geminiApiKey.trim().length > 10 -> "Engine: ✨ Google Gemini AI (Active)"
+                else -> "Engine: ⚡ Built-in Google Translate (Free)"
+            }
+        }
+        updateLivePreview()
+        refreshOverlayIfRunning()
+    }
+
     private fun updateLivePreview() {
         val textCol = prefs.effectiveTextColor()
         tvPreviewTranslated.textSize = prefs.textSizeSp
         tvPreviewTranslated.setTextColor(textCol)
         tvPreviewOriginal.textSize = (prefs.textSizeSp - 4f).coerceAtLeast(11f)
-        tvPreviewOriginal.visibility = if (prefs.dualSubtitles) View.VISIBLE else View.GONE
+        tvPreviewOriginal.visibility = if (prefs.isDualEffective) View.VISIBLE else View.GONE
         val secLang = SupportedLanguages.byCodeOrOriginal(prefs.secondaryLanguage)
         tvPreviewOriginal.text = "Dual line: ${secLang.displayName}"
         val alpha = ((prefs.bgOpacityPercent / 100f) * 255).toInt().coerceIn(0, 255)
@@ -576,12 +608,13 @@ class MainActivity : AppCompatActivity() {
                     return@launch
                 }
                 val lang = prefs.targetLanguage
-                val secLang = if (prefs.dualSubtitles) prefs.secondaryLanguage else SupportedLanguages.ORIGINAL_CODE
+                val secLang = if (prefs.isDualEffective) prefs.secondaryLanguage else SupportedLanguages.ORIGINAL_CODE
+                val geminiKey = prefs.effectiveGeminiApiKey
                 val cacheKey = "os_${item.fileId}"
                 progressBar.isIndeterminate = false
                 progressBar.max = cues.size
                 progressBar.progress = 0
-                val engLabel = if (prefs.geminiApiKey.trim().length > 10) "Gemini AI" else "Translate"
+                val engLabel = if (geminiKey.trim().length > 10) "Gemini AI" else "Translate"
                 tvStatusMessage.text =
                     "$engLabel: ${cues.size} lines to ${SupportedLanguages.byCode(lang).displayName}..."
 
@@ -589,7 +622,7 @@ class MainActivity : AppCompatActivity() {
                     cues = cues,
                     targetLang = lang,
                     secondaryLang = secLang,
-                    geminiApiKey = prefs.geminiApiKey,
+                    geminiApiKey = geminiKey,
                     cacheKey = cacheKey
                 ) { done, total ->
                     runOnUiThread {
@@ -619,8 +652,9 @@ class MainActivity : AppCompatActivity() {
                 return
             }
             val lang = prefs.targetLanguage
-            val secLang = if (prefs.dualSubtitles) prefs.secondaryLanguage else SupportedLanguages.ORIGINAL_CODE
-            val engLabel = if (prefs.geminiApiKey.trim().length > 10) "Gemini AI" else "Translate"
+            val secLang = if (prefs.isDualEffective) prefs.secondaryLanguage else SupportedLanguages.ORIGINAL_CODE
+            val geminiKey = prefs.effectiveGeminiApiKey
+            val engLabel = if (geminiKey.trim().length > 10) "Gemini AI" else "Translate"
             setLoading(true, "$engLabel: ${cues.size} lines from file...")
             progressBar.isIndeterminate = false
             progressBar.max = cues.size
@@ -632,7 +666,7 @@ class MainActivity : AppCompatActivity() {
                     cues = cues,
                     targetLang = lang,
                     secondaryLang = secLang,
-                    geminiApiKey = prefs.geminiApiKey,
+                    geminiApiKey = geminiKey,
                     cacheKey = cacheKey
                 ) { done, total ->
                     runOnUiThread {
@@ -654,14 +688,15 @@ class MainActivity : AppCompatActivity() {
     private fun loadDemoAndLaunch() {
         val cues = SubtitleParser.parse(SubtitleParser.demoSrt())
         val lang = prefs.targetLanguage
-        val secLang = if (prefs.dualSubtitles) prefs.secondaryLanguage else SupportedLanguages.ORIGINAL_CODE
+        val secLang = if (prefs.isDualEffective) prefs.secondaryLanguage else SupportedLanguages.ORIGINAL_CODE
+        val geminiKey = prefs.effectiveGeminiApiKey
         setLoading(true, "Translating demo subtitles...")
         lifecycleScope.launch {
             val translated = translator.translateCues(
                 cues = cues,
                 targetLang = lang,
                 secondaryLang = secLang,
-                geminiApiKey = prefs.geminiApiKey,
+                geminiApiKey = geminiKey,
                 cacheKey = "popsub_demo_v2"
             )
             SubtitleSession.setLoadedSubtitles("AuraSubtitle Demo", translated)
@@ -712,59 +747,5 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {
             "1.0.0"
         }
-    }
-
-    private fun checkAppUpdate(manual: Boolean) {
-        val current = currentVersionName()
-        if (manual) {
-            setLoading(true, "Checking for updates (current v$current)...")
-        }
-        lifecycleScope.launch {
-            val res = AppUpdater.checkForUpdate(current)
-            if (manual) setLoading(false, null)
-            res.onSuccess { info ->
-                if (info == null) {
-                    if (manual) {
-                        tvStatusMessage.text = "You are on the latest version (v$current)."
-                        Toast.makeText(this@MainActivity, "Already up to date (v$current)", Toast.LENGTH_SHORT).show()
-                    }
-                } else {
-                    showUpdateDialog(info, current)
-                }
-            }.onFailure { err ->
-                if (manual) {
-                    tvStatusMessage.text = err.message ?: "Update check failed."
-                    Toast.makeText(this@MainActivity, err.message, Toast.LENGTH_LONG).show()
-                }
-            }
-        }
-    }
-
-    private fun showUpdateDialog(info: UpdateInfo, current: String) {
-        AlertDialog.Builder(this)
-            .setTitle("Update Available: v${info.versionName}")
-            .setMessage("Current: v$current\nNew: v${info.versionName}\n\n${info.notes.ifBlank { "New improvements and bug fixes." }}")
-            .setPositiveButton("Download & Install") { _, _ ->
-                setLoading(true, "Downloading v${info.versionName}... 0%")
-                progressBar.isIndeterminate = false
-                progressBar.max = 100
-                progressBar.progress = 0
-                lifecycleScope.launch {
-                    val dl = AppUpdater.downloadAndInstall(this@MainActivity, info) { pct ->
-                        runOnUiThread {
-                            progressBar.progress = pct
-                            tvStatusMessage.text = "Downloading v${info.versionName}... $pct%"
-                        }
-                    }
-                    setLoading(false, null)
-                    dl.onSuccess {
-                        tvStatusMessage.text = "Update downloaded. Confirm install on screen."
-                    }.onFailure { err ->
-                        tvStatusMessage.text = err.message ?: "Download failed."
-                    }
-                }
-            }
-            .setNegativeButton("Later", null)
-            .show()
     }
 }
