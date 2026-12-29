@@ -140,11 +140,6 @@ class MediaDetectService : NotificationListenerService() {
                     it.playbackState?.state == PlaybackState.STATE_PLAYING
                 } ?: controllers.firstOrNull() ?: return null
 
-                val meta = chosen.metadata
-                val title = meta?.getString(MediaMetadata.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() }
-                    ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)?.takeIf { it.isNotBlank() }
-                    ?: return null
-
                 val pkg = chosen.packageName ?: ""
                 val appName = try {
                     val ai = context.packageManager.getApplicationInfo(pkg, 0)
@@ -152,6 +147,10 @@ class MediaDetectService : NotificationListenerService() {
                 } catch (_: Exception) {
                     pkg
                 }
+                val meta = chosen.metadata
+                val title = meta?.getString(MediaMetadata.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() }
+                    ?: meta?.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE)?.takeIf { it.isNotBlank() }
+                    ?: appName
                 val state = chosen.playbackState
                 val isPlaying = state?.state == PlaybackState.STATE_PLAYING
                 val basePos = state?.position ?: 0L

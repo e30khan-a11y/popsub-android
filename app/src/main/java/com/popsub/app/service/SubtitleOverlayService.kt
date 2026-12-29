@@ -248,6 +248,7 @@ class SubtitleOverlayService : Service() {
         }
 
         btnColor?.setOnClickListener {
+            prefs.useCustomTextColor = false
             prefs.textColorIndex = (prefs.textColorIndex + 1) % textColorPalette.size
             applyStylePrefs()
         }
@@ -414,13 +415,13 @@ class SubtitleOverlayService : Service() {
     private fun applyStylePrefs() {
         val lang = SupportedLanguages.byCode(prefs.targetLanguage)
         val secLang = SupportedLanguages.byCodeOrOriginal(prefs.secondaryLanguage)
-        val colorPair = textColorPalette[prefs.textColorIndex.coerceIn(0, textColorPalette.lastIndex)]
+        val activeColor = prefs.effectiveTextColor()
 
         tvTranslated?.textSize = prefs.textSizeSp
-        tvTranslated?.setTextColor(colorPair.first)
+        tvTranslated?.setTextColor(activeColor)
         tvTranslated?.textDirection =
             if (lang.isRtl) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
-        btnColor?.setTextColor(colorPair.first)
+        btnColor?.setTextColor(activeColor)
 
         tvOriginal?.textSize = (prefs.textSizeSp - 4f).coerceAtLeast(11f)
         tvOriginal?.textDirection =

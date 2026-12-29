@@ -91,6 +91,25 @@ class PrefsManager(context: Context) {
         get() = prefs.getInt("text_color_idx", 0)
         set(value) = prefs.edit().putInt("text_color_idx", value).apply()
 
+    var useCustomTextColor: Boolean
+        get() = prefs.getBoolean("use_custom_text_color", false)
+        set(value) = prefs.edit().putBoolean("use_custom_text_color", value).apply()
+
+    var customTextColor: Int
+        get() = prefs.getInt("custom_text_color", 0xFFFFFFFF.toInt())
+        set(value) = prefs.edit().putInt("custom_text_color", value).apply()
+
+    fun effectiveTextColor(): Int {
+        if (useCustomTextColor) return customTextColor
+        val palette = intArrayOf(
+            0xFFFFFFFF.toInt(), // White
+            0xFFFDE047.toInt(), // Yellow
+            0xFF67E8F9.toInt(), // Cyan
+            0xFF86EFAC.toInt()  // Green
+        )
+        return palette[textColorIndex.coerceIn(0, palette.lastIndex)]
+    }
+
     var userEmail: String
         get() = prefs.getString("user_email", "")?.trim() ?: ""
         set(value) = prefs.edit().putString("user_email", value.trim()).apply()
