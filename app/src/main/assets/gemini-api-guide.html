@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>How to Get a Free Google Gemini API Key — Visual Guide</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --border: rgba(148, 163, 184, 0.22);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #0ea5e9;
+      --green: #10b981;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      background: radial-gradient(circle at top, rgba(14, 165, 233, 0.16), transparent 45%), var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      padding: 20px 14px 48px;
+    }
+    .wrap { max-width: 760px; margin: 0 auto; }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .btn, .lang-select {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #162033;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 0.86rem;
+      text-decoration: none;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .btn.primary {
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      border-color: transparent;
+      color: #fff;
+    }
+    .hero {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .hero h1 { margin: 0 0 8px; font-size: 1.45rem; }
+    .hero p { margin: 0; color: var(--muted); font-size: 0.92rem; }
+    .badges { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+    }
+    .step-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+    .step-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .step-num {
+      width: 32px;
+      height: 32px;
+      min-width: 32px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      color: #fff;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .step-title { margin: 0; font-size: 1.05rem; }
+    .step-desc { margin: 0 0 12px; color: var(--muted); font-size: 0.88rem; }
+    .mockup-box {
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: #070b14;
+    }
+    .mockup-box svg { display: block; width: 100%; height: auto; }
+    .cta-box {
+      text-align: center;
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.14), rgba(16, 185, 129, 0.12));
+      border: 1px solid rgba(14, 165, 233, 0.35);
+      border-radius: 18px;
+      padding: 20px;
+      margin-top: 18px;
+    }
+    body.rtl { direction: rtl; text-align: right; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top-bar">
+      <button type="button" class="btn" id="btn-back">← <span data-k="back">Back to App</span></button>
+      <select id="lang-sel" class="lang-select" aria-label="Language">
+        <option value="en">🇬🇧 English</option>
+        <option value="fa">🇮🇷 فارسی</option>
+        <option value="ar">🇸🇦 العربية</option>
+        <option value="es">🇪🇸 Español</option>
+        <option value="fr">🇫🇷 Français</option>
+        <option value="de">🇩🇪 Deutsch</option>
+        <option value="pt">🇵🇹 Português</option>
+        <option value="it">🇮🇹 Italiano</option>
+        <option value="tr">🇹🇷 Türkçe</option>
+        <option value="ru">🇷🇺 Русский</option>
+        <option value="zh">🇨🇳 中文</option>
+        <option value="ja">🇯🇵 日本語</option>
+        <option value="ko">🇰🇷 한국어</option>
+        <option value="hi">🇮🇳 हिन्दी</option>
+        <option value="id">🇮🇩 Bahasa Indonesia</option>
+        <option value="vi">🇻🇳 Tiếng Việt</option>
+      </select>
+    </div>
+
+    <div class="hero">
+      <h1 data-k="heroTitle">🤖 Get Your 100% Free Google Gemini API Key (30 Seconds)</h1>
+      <p data-k="heroDesc">Unlock unlimited AI receipt scanning, bank PDF extraction, voice-to-invoice, and smart chat at $0 cost. Your key stays private on your own device.</p>
+      <div class="badges">
+        <span class="badge" data-k="b1">✓ 100% Free Tier</span>
+        <span class="badge" data-k="b2">✓ No Credit Card Needed</span>
+        <span class="badge" data-k="b3">✓ Works in AuraFinance, AuraBusiness &amp; AuraCare</span>
+      </div>
+    </div>
+
+    <!-- STEP 1 -->
+    <div class="step-card">
+      <div class="step-head">
+        <div class="step-num">1</div>
+        <h2 class="step-title" data-k="s1t">Open Google AI Studio &amp; Sign In with Gmail</h2>
+      </div>
+      <p class="step-desc" data-k="s1d">Tap the button below to open Google's official AI Studio page and sign in with any normal Google / Gmail account.</p>
+      <div style="margin-bottom:12px;">
+        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="btn primary">🚀 <span data-k="openStudio">Open aistudio.google.com/apikey →</span></a>
+      </div>
+      <div class="mockup-box">
+        <svg viewBox="0 0 680 150" xmlns="http://www.w3.org/2000/svg">
+          <rect width="680" height="150" fill="#0f172a"/>
+          <rect x="0" y="0" width="680" height="36" fill="#1e293b"/>
+          <circle cx="20" cy="18" r="5" fill="#ef4444"/><circle cx="38" cy="18" r="5" fill="#f59e0b"/><circle cx="56" cy="18" r="5" fill="#10b981"/>
+          <rect x="90" y="8" width="440" height="20" rx="10" fill="#0f172a"/>
+          <text x="108" y="22" fill="#38bdf8" font-family="monospace" font-size="11">🔒 https://aistudio.google.com/apikey</text>
+          <text x="32" y="76" fill="#f8fafc" font-family="sans-serif" font-size="18" font-weight="700">Google AI Studio</text>
+          <text x="32" y="102" fill="#94a3b8" font-family="sans-serif" font-size="12">Sign in with your Google (Gmail) account to access free Gemini API keys.</text>
+          <rect x="490" y="68" width="156" height="36" rx="18" fill="#ffffff"/>
+          <text x="518" y="90" fill="#0f172a" font-family="sans-serif" font-size="12" font-weight="700">G  Sign in with Google</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- STEP 2 -->
+    <div class="step-card">
+      <div class="step-head">
+        <div class="step-num">2</div>
+        <h2 class="step-title" data-k="s2t">Tap "Create API key" → Name &amp; Create key</h2>
+      </div>
+      <p class="step-desc" data-k="s2d">Tap "Create API key" at the top right, give it any name (e.g. "Aura Key"), select a project, and tap "Create key".</p>
+      <div class="mockup-box">
+        <svg viewBox="0 0 680 180" xmlns="http://www.w3.org/2000/svg">
+          <rect width="680" height="180" fill="#121212"/>
+          <rect x="24" y="16" width="290" height="148" rx="14" fill="#1c1c1e" stroke="#2e2e32"/>
+          <text x="42" y="46" fill="#f8fafc" font-family="sans-serif" font-size="16" font-weight="700">API Keys</text>
+          <rect x="176" y="26" width="124" height="32" rx="16" fill="#2a2a2e" stroke="#38bdf8" stroke-width="2"/>
+          <text x="192" y="46" fill="#ffffff" font-family="sans-serif" font-size="11" font-weight="700">Create API key</text>
+          <rect x="42" y="72" width="256" height="28" rx="8" fill="#141416" stroke="#2e2e32"/>
+          <text x="54" y="90" fill="#94a3b8" font-family="sans-serif" font-size="11">All projects ▾</text>
+          <text x="42" y="130" fill="#34d399" font-family="sans-serif" font-size="11">✓ Free tier available</text>
+
+          <rect x="342" y="16" width="314" height="148" rx="14" fill="#1c1c1e" stroke="#2e2e32"/>
+          <text x="362" y="42" fill="#f8fafc" font-family="sans-serif" font-size="14" font-weight="700">Create a new key</text>
+          <text x="362" y="62" fill="#94a3b8" font-family="sans-serif" font-size="10">Name your key</text>
+          <rect x="362" y="68" width="274" height="24" rx="6" fill="#141416" stroke="#334155"/>
+          <text x="372" y="84" fill="#e2e8f0" font-family="sans-serif" font-size="11">Gemini API Key</text>
+          <text x="362" y="106" fill="#94a3b8" font-family="sans-serif" font-size="10">Choose a project</text>
+          <rect x="362" y="112" width="164" height="24" rx="6" fill="#141416" stroke="#334155"/>
+          <text x="372" y="128" fill="#e2e8f0" font-family="sans-serif" font-size="11">My Project ▾</text>
+          <rect x="540" y="110" width="96" height="30" rx="15" fill="#2563eb"/>
+          <text x="559" y="129" fill="#ffffff" font-family="sans-serif" font-size="11" font-weight="700">Create key</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- STEP 3 -->
+    <div class="step-card">
+      <div class="step-head">
+        <div class="step-num">3</div>
+        <h2 class="step-title" data-k="s3t">Copy Your Key (Starts with "AQ." or "AIza")</h2>
+      </div>
+      <p class="step-desc" data-k="s3d">Open your new key in "API key details" (or tap the copy icon on the key card). Google keys start with "AQ." or "AIza...". Tap Copy.</p>
+      <div class="mockup-box">
+        <svg viewBox="0 0 680 148" xmlns="http://www.w3.org/2000/svg">
+          <rect width="680" height="148" fill="#121212"/>
+          <rect x="32" y="20" width="616" height="108" rx="14" fill="#1c1c1e" stroke="#2e2e32"/>
+          <text x="52" y="46" fill="#f8fafc" font-family="sans-serif" font-size="14" font-weight="700">API key details</text>
+          <text x="52" y="70" fill="#94a3b8" font-family="sans-serif" font-size="11">API Key (Free tier)</text>
+          <rect x="52" y="78" width="465" height="34" rx="8" fill="#121212" stroke="#334155"/>
+          <text x="64" y="100" fill="#34d399" font-family="monospace" font-size="13">AQ.Ab8RN6JH...   (or AIzaSy...)</text>
+          <rect x="530" y="78" width="98" height="34" rx="8" fill="#10b981"/>
+          <text x="556" y="100" fill="#ffffff" font-family="sans-serif" font-size="12" font-weight="700">📋 Copy</text>
+        </svg>
+      </div>
+    </div>
+
+    <!-- STEP 4 -->
+    <div class="step-card">
+      <div class="step-head">
+        <div class="step-num">4</div>
+        <h2 class="step-title" data-k="s4t">Paste in App Settings → Save Key</h2>
+      </div>
+      <p class="step-desc" data-k="s4d">Return to AuraFinance / AuraBusiness / AuraCare, open Settings → Gemini API Key, paste your AQ. or AIza key, and tap Save. You now have Unlimited $0 AI forever!</p>
+      <div class="mockup-box">
+        <svg viewBox="0 0 680 140" xmlns="http://www.w3.org/2000/svg">
+          <rect width="680" height="140" fill="#0f172a"/>
+          <rect x="32" y="24" width="616" height="90" rx="14" fill="#111827" stroke="#0ea5e9" stroke-width="1.5"/>
+          <text x="52" y="50" fill="#f8fafc" font-family="sans-serif" font-size="13" font-weight="700">🤖 Personal Gemini API Key (Unlimited $0 AI)</text>
+          <rect x="52" y="62" width="450" height="34" rx="8" fill="#0b1120" stroke="#334155"/>
+          <text x="64" y="83" fill="#e2e8f0" font-family="monospace" font-size="12">AQ.Ab8RN6••••••••••••••••••••••••••••</text>
+          <rect x="514" y="62" width="114" height="34" rx="8" fill="#0ea5e9"/>
+          <text x="536" y="83" fill="#ffffff" font-family="sans-serif" font-size="12" font-weight="700">✓ Save Key</text>
+        </svg>
+      </div>
+    </div>
+
+    <div class="cta-box">
+      <h3 style="margin:0 0 8px;" data-k="ctaTitle">Ready? Get Your Free Key Now</h3>
+      <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:12px;">
+        <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="btn primary">🔑 <span data-k="ctaBtn">Open Google AI Studio</span></a>
+        <button type="button" class="btn" id="btn-back-bottom">← <span data-k="back">Back to App</span></button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const T = {
+        en: {
+          back: 'Back to App',
+          heroTitle: '🤖 Get Your 100% Free Google Gemini API Key (30 Seconds)',
+          heroDesc: 'Unlock unlimited AI receipt scanning, bank PDF extraction, voice-to-invoice, and smart chat at $0 cost. Your key stays private on your own device.',
+          b1: '✓ 100% Free Tier', b2: '✓ No Credit Card Needed', b3: '✓ Works in AuraFinance, AuraBusiness & AuraCare',
+          s1t: 'Open Google AI Studio & Sign In with Gmail',
+          s1d: 'Tap the button below to open Google’s official AI Studio page and sign in with any normal Google / Gmail account.',
+          openStudio: 'Open aistudio.google.com/apikey →',
+          s2t: 'Tap "Create API key" → Name & Create key',
+          s2d: 'Tap "Create API key" at the top right, give it any name (e.g. "Aura Key"), select a project, and tap "Create key".',
+          s3t: 'Copy Your Key (Starts with "AQ." or "AIza")',
+          s3d: 'Open your new key in "API key details" (or tap the copy icon on the key card). Google keys start with "AQ." or "AIza...". Tap Copy.',
+          s4t: 'Paste in App Settings → Save Key',
+          s4d: 'Return to AuraFinance / AuraBusiness / AuraCare, open Settings → Gemini API Key, paste your AQ. or AIza key, and tap Save. You now have Unlimited $0 AI forever!',
+          ctaTitle: 'Ready? Get Your Free Key Now', ctaBtn: 'Open Google AI Studio'
+        },
+        fa: {
+          back: 'بازگشت به برنامه',
+          heroTitle: '🤖 دریافت کلید رایگان Google Gemini API در ۳۰ ثانیه',
+          heroDesc: 'با کلید رایگان گوگل، اسکن نامحدود رسیدها، خواندن PDF بانکی، فاکتور صوتی و دستیار هوشمند را کاملاً رایگان (۰ دلار) فعال کنید. کلید شما فقط روی دستگاه خودتان ذخیره می‌شود.',
+          b1: '✓ ۱۰۰٪ رایگان', b2: '✓ بدون نیاز به کارت بانکی', b3: '✓ قابل استفاده در Finance، Business و Care',
+          s1t: 'باز کردن Google AI Studio و ورود با جیمیل',
+          s1d: 'روی دکمه زیر بزنید تا صفحه رسمی Google AI Studio باز شود و با جیمیل عادی خود وارد شوید.',
+          openStudio: 'باز کردن aistudio.google.com/apikey ←',
+          s2t: 'کلیک روی «Create API key» ← انتخاب نام و «Create key»',
+          s2d: 'بالا سمت راست روی Create API key بزنید، یک نام دلخواه (مثلاً Aura Key) و یک پروژه انتخاب کنید و روی Create key بزنید.',
+          s3t: 'کپی کردن کلید ساخته شده (شروع با AQ. یا AIza)',
+          s3d: 'در بخش API key details (یا روی آیکون کپی کنار کارت کلید)، کلید جدید خود را که با AQ. یا AIza شروع می‌شود کپی کنید.',
+          s4t: 'چسباندن در تنظیمات برنامه ← ذخیره',
+          s4d: 'به برنامه برگردید، وارد Settings ← بخش Gemini API Key شوید، کلید AQ. یا AIza را Paste کرده و روی Save بزنید. از این به بعد هوش مصنوعی نامحدود و رایگان دارید!',
+          ctaTitle: 'آماده‌اید؟ همین الان کلید رایگان خود را بگیرید', ctaBtn: 'ورود به Google AI Studio'
+        },
+        ar: {
+          back: 'العودة إلى التطبيق',
+          heroTitle: '🤖 احصل على مفتاح Google Gemini API المجاني في 30 ثانية',
+          heroDesc: 'افتح مسح الفواتير غير المحدود، قراءة كشف الحساب PDF، والفواتير الصوتية مجاناً. يبقى مفتاحك خاصاً على جهازك فقط.',
+          b1: '✓ مجاني 100%', b2: '✓ بدون بطاقة ائتمان', b3: '✓ يعمل في AuraFinance و AuraBusiness و AuraCare',
+          s1t: 'افتح Google AI Studio وسجّل الدخول بـ Gmail',
+          s1d: 'اضغط الزر أدناه لفتح صفحة Google AI Studio الرسمية وسجل الدخول بحساب Google العادي.',
+          openStudio: 'فتح aistudio.google.com/apikey ←',
+          s2t: 'اضغط "Create API key" ← اختر اسماً ثم "Create key"',
+          s2d: 'اضغط Create API key في الأعلى، اختر اسماً ومشروعاً، ثم اضغط Create key.',
+          s3t: 'انسخ المفتاح (يبدأ بـ AQ. أو AIza)',
+          s3d: 'افتح API key details واضغط أيقونة النسخ بجانب المفتاح الذي يبدأ بـ AQ. أو AIza.',
+          s4t: 'الصقه في إعدادات التطبيق ← حفظ',
+          s4d: 'ارجع إلى التطبيق، افتح Settings ← Gemini API Key، الصق المفتاح واضغط Save للاستخدام غير المحدود مجاناً!',
+          ctaTitle: 'جاهز؟ احصل على مفتاحك المجاني الآن', ctaBtn: 'فتح Google AI Studio'
+        },
+        es: {
+          back: 'Volver a la app',
+          heroTitle: '🤖 Obtén tu clave gratuita de Google Gemini API (30 segundos)',
+          heroDesc: 'Desbloquea escaneo ilimitado de recibos, PDF bancarios, facturas por voz y chat IA por $0. Tu clave permanece privada en tu dispositivo.',
+          b1: '✓ Plan 100% Gratis', b2: '✓ Sin tarjeta de crédito', b3: '✓ Funciona en AuraFinance, AuraBusiness y AuraCare',
+          s1t: 'Abre Google AI Studio e inicia sesión con Gmail',
+          s1d: 'Pulsa el botón para abrir Google AI Studio e inicia sesión con tu cuenta de Google.',
+          openStudio: 'Abrir aistudio.google.com/apikey →',
+          s2t: 'Pulsa "Create API key" → Nombre y "Create key"',
+          s2d: 'Pulsa Create API key arriba a la derecha, escribe un nombre, elige un proyecto y pulsa Create key.',
+          s3t: 'Copia tu clave (empieza con "AQ." o "AIza")',
+          s3d: 'Abre "API key details" y pulsa Copiar junto a tu clave que empieza con AQ. o AIza.',
+          s4t: 'Pega en Ajustes → Guardar clave',
+          s4d: 'Vuelve a la app, abre Settings → Gemini API Key, pega tu clave y pulsa Save. ¡IA ilimitada gratis!',
+          ctaTitle: '¿Listo? Obtén tu clave gratis ahora', ctaBtn: 'Abrir Google AI Studio'
+        },
+        fr: {
+          back: 'Retour à l’app',
+          heroTitle: '🤖 Obtenez votre clé gratuite Google Gemini API (30 secondes)',
+          heroDesc: 'Débloquez le scan illimité de reçus, PDF bancaires, factures vocales et chat IA gratuitement. Votre clé reste privée sur votre appareil.',
+          b1: '✓ 100% Gratuit', b2: '✓ Sans carte bancaire', b3: '✓ Compatible AuraFinance, AuraBusiness & AuraCare',
+          s1t: 'Ouvrez Google AI Studio et connectez-vous avec Gmail',
+          s1d: 'Appuyez sur le bouton ci-dessous pour ouvrir Google AI Studio avec votre compte Google.',
+          openStudio: 'Ouvrir aistudio.google.com/apikey →',
+          s2t: 'Cliquez sur "Create API key" → Nom et "Create key"',
+          s2d: 'Cliquez sur Create API key en haut à droite, nommez-la, choisissez un projet et cliquez sur Create key.',
+          s3t: 'Copiez votre clé (commence par "AQ." ou "AIza")',
+          s3d: 'Ouvrez "API key details" et cliquez sur Copier à côté de votre clé AQ. ou AIza.',
+          s4t: 'Collez dans Paramètres → Enregistrer',
+          s4d: 'Revenez dans l’app, ouvrez Settings → Gemini API Key, collez votre clé et cliquez sur Save.',
+          ctaTitle: 'Prêt ? Obtenez votre clé gratuite', ctaBtn: 'Ouvrir Google AI Studio'
+        },
+        de: {
+          back: 'Zurück zur App',
+          heroTitle: '🤖 Kostenlosen Google Gemini API-Schlüssel holen (30 Sek.)',
+          heroDesc: 'Unbegrenztes Beleg-Scannen, Bank-PDF-Import, Sprach-Rechnungen und KI-Chat für 0 €. Dein Schlüssel bleibt privat auf deinem Gerät.',
+          b1: '✓ 100% Kostenlos', b2: '✓ Keine Kreditkarte nötig', b3: '✓ Für AuraFinance, AuraBusiness & AuraCare',
+          s1t: 'Google AI Studio öffnen & mit Gmail anmelden',
+          s1d: 'Tippe auf den Button unten und melde dich mit deinem normalen Google-Konto an.',
+          openStudio: 'aistudio.google.com/apikey öffnen →',
+          s2t: '„Create API key“ → Name & „Create key“',
+          s2d: 'Tippe oben rechts auf Create API key, gib einen Namen ein, wähle ein Projekt und tippe auf Create key.',
+          s3t: 'Schlüssel kopieren (beginnt mit „AQ.“ oder „AIza“)',
+          s3d: 'Öffne „API key details“ und kopiere deinen Schlüssel (AQ. oder AIza).',
+          s4t: 'In App-Einstellungen einfügen → Speichern',
+          s4d: 'Zurück zur App → Settings → Gemini API Key einfügen und Save drücken. Unbegrenzte kostenlose KI!',
+          ctaTitle: 'Bereit? Jetzt kostenlosen Schlüssel holen', ctaBtn: 'Google AI Studio öffnen'
+        },
+        pt: {
+          back: 'Voltar ao App',
+          heroTitle: '🤖 Obtenha sua chave gratuita Google Gemini API (30 seg)',
+          heroDesc: 'Desbloqueie leitura ilimitada de recibos, extratos PDF e IA por $0. Sua chave fica privada no seu dispositivo.',
+          b1: '✓ 100% Grátis', b2: '✓ Sem cartão de crédito', b3: '✓ Funciona no AuraFinance, AuraBusiness e AuraCare',
+          s1t: 'Abra o Google AI Studio e entre com Gmail',
+          s1d: 'Toque no botão abaixo e faça login com sua conta Google normal.',
+          openStudio: 'Abrir aistudio.google.com/apikey →',
+          s2t: 'Toque em "Create API key" → Nome e "Create key"',
+          s2d: 'Toque em Create API key no topo direito, dê um nome, escolha um projeto e toque em Create key.',
+          s3t: 'Copie sua chave (começa com "AQ." ou "AIza")',
+          s3d: 'Abra "API key details" e toque em Copiar ao lado da chave AQ. ou AIza.',
+          s4t: 'Cole em Configurações → Salvar',
+          s4d: 'Volte ao app, abra Settings → Gemini API Key, cole a chave e salve. IA ilimitada grátis!',
+          ctaTitle: 'Pronto? Pegue sua chave grátis agora', ctaBtn: 'Abrir Google AI Studio'
+        },
+        it: {
+          back: 'Torna all’app',
+          heroTitle: '🤖 Ottieni la tua chiave gratuita Google Gemini API (30 sec)',
+          heroDesc: 'Sblocca scansione ricevute illimitata, PDF bancari e chat AI gratis. La chiave resta privata sul tuo dispositivo.',
+          b1: '✓ 100% Gratis', b2: '✓ Nessuna carta richiesta', b3: '✓ Funziona in AuraFinance, AuraBusiness e AuraCare',
+          s1t: 'Apri Google AI Studio e accedi con Gmail',
+          s1d: 'Tocca il pulsante qui sotto e accedi con il tuo account Google.',
+          openStudio: 'Apri aistudio.google.com/apikey →',
+          s2t: 'Tocca "Create API key" → Nome e "Create key"',
+          s2d: 'Tocca Create API key in alto a destra, inserisci un nome, scegli un progetto e tocca Create key.',
+          s3t: 'Copia la chiave (inizia con "AQ." o "AIza")',
+          s3d: 'Apri "API key details" e copia la chiave che inizia con AQ. o AIza.',
+          s4t: 'Incolla in Impostazioni → Salva',
+          s4d: 'Torna nell’app, apri Settings → Gemini API Key, incolla la chiave e salva.',
+          ctaTitle: 'Pronto? Ottieni la chiave gratis ora', ctaBtn: 'Apri Google AI Studio'
+        },
+        tr: {
+          back: 'Uygulamaya Dön',
+          heroTitle: '🤖 30 Saniyede %100 Ücretsiz Google Gemini API Anahtarı Al',
+          heroDesc: 'Sınırsız fiş tarama, banka PDF okuma ve yapay zekâ asistanını $0 maliyetle açın. Anahtarınız yalnızca cihazınızda kalır.',
+          b1: '✓ %100 Ücretsiz', b2: '✓ Kredi Kartı Gerekmez', b3: '✓ AuraFinance, AuraBusiness ve AuraCare uyumlu',
+          s1t: 'Google AI Studio’yu aç ve Gmail ile giriş yap',
+          s1d: 'Aşağıdaki butona dokunun ve normal Google hesabınızla giriş yapın.',
+          openStudio: 'aistudio.google.com/apikey aç →',
+          s2t: '"Create API key" → İsim ver ve "Create key"',
+          s2d: 'Sağ üstten Create API key’e dokunun, bir isim ve proje seçip Create key’e basın.',
+          s3t: 'Anahtarını Kopyala ("AQ." veya "AIza" ile başlar)',
+          s3d: '"API key details" bölümünden AQ. veya AIza ile başlayan anahtarı kopyalayın.',
+          s4t: 'Ayarlar’a Yapıştır → Kaydet',
+          s4d: 'Uygulamaya dönün, Settings → Gemini API Key alanına yapıştırıp Save’e basın.',
+          ctaTitle: 'Hazır mısın? Ücretsiz anahtarını şimdi al', ctaBtn: 'Google AI Studio’yu Aç'
+        },
+        ru: {
+          back: 'Назад в приложение',
+          heroTitle: '🤖 Бесплатный ключ Google Gemini API за 30 секунд',
+          heroDesc: 'Безлимитное сканирование чеков, банковских PDF и ИИ-чат за $0. Ключ хранится только на вашем устройстве.',
+          b1: '✓ 100% Бесплатно', b2: '✓ Без банковской карты', b3: '✓ Для AuraFinance, AuraBusiness и AuraCare',
+          s1t: 'Откройте Google AI Studio и войдите через Gmail',
+          s1d: 'Нажмите кнопку ниже и войдите через обычный аккаунт Google.',
+          openStudio: 'Открыть aistudio.google.com/apikey →',
+          s2t: 'Нажмите «Create API key» → Имя и «Create key»',
+          s2d: 'Нажмите Create API key справа вверху, введите имя, выберите проект и нажмите Create key.',
+          s3t: 'Скопируйте ключ (начинается с «AQ.» или «AIza»)',
+          s3d: 'Откройте «API key details» и скопируйте ключ AQ. или AIza.',
+          s4t: 'Вставьте в Настройки → Сохранить',
+          s4d: 'Вернитесь в приложение, откройте Settings → Gemini API Key, вставьте ключ и нажмите Save.',
+          ctaTitle: 'Готовы? Получите бесплатный ключ сейчас', ctaBtn: 'Открыть Google AI Studio'
+        },
+        zh: {
+          back: '返回应用',
+          heroTitle: '🤖 30秒免费获取 Google Gemini API 密钥',
+          heroDesc: '0元解锁无限AI小票扫描、银行PDF导入与语音助手。密钥仅保存在您的本地设备。',
+          b1: '✓ 100% 免费额度', b2: '✓ 无需信用卡', b3: '✓ 适用于 AuraFinance、AuraBusiness 和 AuraCare',
+          s1t: '打开 Google AI Studio 并使用 Gmail 登录',
+          s1d: '点击下方按钮打开官方页面，使用普通 Google 账号登录。',
+          openStudio: '打开 aistudio.google.com/apikey →',
+          s2t: '点击“Create API key”→ 命名并创建',
+          s2d: '点击右上角 Create API key，输入名称并选择项目，然后点击 Create key。',
+          s3t: '复制密钥（以“AQ.”或“AIza”开头）',
+          s3d: '在“API key details”中点击复制按钮，复制以 AQ. 或 AIza 开头的密钥。',
+          s4t: '粘贴到应用设置 → 保存',
+          s4d: '返回应用，打开 Settings → Gemini API Key，粘贴并点击 Save 即可无限免费使用 AI！',
+          ctaTitle: '准备好了吗？立即免费获取密钥', ctaBtn: '打开 Google AI Studio'
+        },
+        ja: {
+          back: 'アプリに戻る',
+          heroTitle: '🤖 30秒で無料の Google Gemini API キーを取得',
+          heroDesc: 'レシートスキャン、銀行PDF読取、AIチャットを無料で無制限に利用できます。キーは端末内にのみ保存されます。',
+          b1: '✓ 完全無料枠', b2: '✓ クレジットカード不要', b3: '✓ AuraFinance / Business / Care 共通',
+          s1t: 'Google AI Studio を開いて Gmail でログイン',
+          s1d: '下のボタンから公式ページを開き、通常の Google アカウントでログインします。',
+          openStudio: 'aistudio.google.com/apikey を開く →',
+          s2t: '「Create API key」→ 名前入力 →「Create key」',
+          s2d: '右上の Create API key を押し、名前とプロジェクトを選んで Create key を押します。',
+          s3t: 'キーをコピー（「AQ.」または「AIza」で開始）',
+          s3d: '「API key details」から AQ. または AIza で始まるキーをコピーします。',
+          s4t: 'アプリ設定に貼り付け → 保存',
+          s4d: 'アプリに戻り、Settings → Gemini API Key に貼り付けて Save を押せば完了です！',
+          ctaTitle: '準備OK？今すぐ無料キーを取得', ctaBtn: 'Google AI Studio を開く'
+        },
+        ko: {
+          back: '앱으로 돌아가기',
+          heroTitle: '🤖 30초 만에 무료 Google Gemini API 키 받기',
+          heroDesc: '무제한 영수증 스캔, 은행 PDF 추출, AI 채팅을 무료($0)로 이용하세요. 키는 내 기기에만 저장됩니다.',
+          b1: '✓ 100% 무료 티어', b2: '✓ 신용카드 불필요', b3: '✓ AuraFinance, Business, Care 공용',
+          s1t: 'Google AI Studio 열기 및 Gmail 로그인',
+          s1d: '아래 버튼을 눌러 Google AI Studio를 열고 일반 Google 계정으로 로그인하세요.',
+          openStudio: 'aistudio.google.com/apikey 열기 →',
+          s2t: '"Create API key" → 이름 입력 후 "Create key"',
+          s2d: '오른쪽 상단 Create API key를 누르고 이름과 프로젝트를 선택한 뒤 Create key를 누르세요.',
+          s3t: '키 복사 ("AQ." 또는 "AIza"로 시작)',
+          s3d: '"API key details"에서 AQ. 또는 AIza로 시작하는 키를 복사하세요.',
+          s4t: '앱 설정에 붙여넣기 → 저장',
+          s4d: '앱으로 돌아와 Settings → Gemini API Key에 붙여넣고 Save를 누르면 무제한 무료 AI가 활성화됩니다!',
+          ctaTitle: '준비되셨나요? 지금 무료 키 받기', ctaBtn: 'Google AI Studio 열기'
+        },
+        hi: {
+          back: 'ऐप पर वापस जाएँ',
+          heroTitle: '🤖 30 सेकंड में 100% मुफ़्त Google Gemini API Key पाएँ',
+          heroDesc: 'बिना किसी खर्च ($0) के असीमित रसीद स्कैनिंग, बैंक PDF और AI चैट अनलॉक करें। आपकी कुंजी केवल आपके डिवाइस पर सुरक्षित रहती है।',
+          b1: '✓ 100% मुफ़्त टियर', b2: '✓ क्रेडिट कार्ड नहीं चाहिए', b3: '✓ AuraFinance, Business और Care में काम करता है',
+          s1t: 'Google AI Studio खोलें और Gmail से साइन इन करें',
+          s1d: 'नीचे दिए बटन पर टैप करें और अपने सामान्य Google खाते से साइन इन करें।',
+          openStudio: 'aistudio.google.com/apikey खोलें →',
+          s2t: '"Create API key" → नाम चुनें और "Create key"',
+          s2d: 'ऊपर दाईं ओर Create API key पर टैप करें, नाम और प्रोजेक्ट चुनें, फिर Create key दबाएँ।',
+          s3t: 'अपनी कुंजी कॉपी करें ("AQ." या "AIza" से शुरू)',
+          s3d: '"API key details" में AQ. या AIza से शुरू होने वाली कुंजी को कॉपी करें।',
+          s4t: 'ऐप Settings में पेस्ट करें → Save दबाएँ',
+          s4d: 'ऐप में वापस आएँ, Settings → Gemini API Key में पेस्ट करें और Save दबाएँ।',
+          ctaTitle: 'तैयार हैं? अभी मुफ़्त कुंजी प्राप्त करें', ctaBtn: 'Google AI Studio खोलें'
+        },
+        id: {
+          back: 'Kembali ke Aplikasi',
+          heroTitle: '🤖 Dapatkan Kunci Google Gemini API 100% Gratis (30 Detik)',
+          heroDesc: 'Buka scan struk tak terbatas, ekstrak PDF bank, dan chat AI gratis ($0). Kunci hanya tersimpan aman di perangkat Anda.',
+          b1: '✓ 100% Gratis', b2: '✓ Tanpa Kartu Kredit', b3: '✓ Berlaku di AuraFinance, AuraBusiness & AuraCare',
+          s1t: 'Buka Google AI Studio & Masuk dengan Gmail',
+          s1d: 'Ketuk tombol di bawah untuk membuka Google AI Studio dan masuk dengan akun Google biasa.',
+          openStudio: 'Buka aistudio.google.com/apikey →',
+          s2t: 'Ketuk "Create API key" → Beri Nama & "Create key"',
+          s2d: 'Ketuk Create API key di kanan atas, masukkan nama, pilih proyek, lalu ketuk Create key.',
+          s3t: 'Salin Kunci Anda (Diawali "AQ." atau "AIza")',
+          s3d: 'Buka "API key details" lalu salin kunci yang diawali AQ. atau AIza.',
+          s4t: 'Tempel di Pengaturan Aplikasi → Simpan',
+          s4d: 'Kembali ke aplikasi, buka Settings → Gemini API Key, tempel kunci dan ketuk Save!',
+          ctaTitle: 'Siap? Ambil Kunci Gratis Sekarang', ctaBtn: 'Buka Google AI Studio'
+        },
+        vi: {
+          back: 'Quay lại ứng dụng',
+          heroTitle: '🤖 Lấy Khóa Google Gemini API Miễn Phí 100% (30 Giây)',
+          heroDesc: 'Mở khóa quét hóa đơn không giới hạn, đọc PDF ngân hàng và trợ lý AI miễn phí ($0). Khóa chỉ lưu riêng tư trên thiết bị của bạn.',
+          b1: '✓ Miễn phí 100%', b2: '✓ Không cần thẻ tín dụng', b3: '✓ Dùng cho AuraFinance, AuraBusiness & AuraCare',
+          s1t: 'Mở Google AI Studio & Đăng nhập Gmail',
+          s1d: 'Nhấn nút bên dưới để mở trang chính thức và đăng nhập bằng tài khoản Google.',
+          openStudio: 'Mở aistudio.google.com/apikey →',
+          s2t: 'Nhấn "Create API key" → Đặt tên & "Create key"',
+          s2d: 'Nhấn Create API key ở góc trên bên phải, nhập tên, chọn dự án và nhấn Create key.',
+          s3t: 'Sao chép Khóa (Bắt đầu bằng "AQ." hoặc "AIza")',
+          s3d: 'Mở "API key details" và sao chép khóa bắt đầu bằng AQ. hoặc AIza.',
+          s4t: 'Dán vào Cài đặt ứng dụng → Lưu',
+          s4d: 'Quay lại ứng dụng, mở Settings → Gemini API Key, dán khóa và nhấn Save!',
+          ctaTitle: 'Sẵn sàng? Lấy khóa miễn phí ngay', ctaBtn: 'Mở Google AI Studio'
+        }
+      };
+
+      const sel = document.getElementById('lang-sel');
+      const setLang = (code) => {
+        const lang = T[code] ? code : 'en';
+        const dict = T[lang];
+        const isRtl = lang === 'fa' || lang === 'ar';
+        document.body.classList.toggle('rtl', isRtl);
+        document.documentElement.lang = lang;
+        if (sel) sel.value = lang;
+        document.querySelectorAll('[data-k]').forEach((el) => {
+          const k = el.dataset.k;
+          if (dict[k]) el.textContent = dict[k];
+        });
+      };
+
+      const saved = (localStorage.getItem('aurastock_lang') || localStorage.getItem('aura_lang') || navigator.language || 'en').slice(0, 2).toLowerCase();
+      setLang(T[saved] ? saved : 'en');
+      sel.addEventListener('change', (e) => setLang(e.target.value));
+
+      const goBack = () => {
+        if (window.history.length > 1) window.history.back();
+        else window.close();
+      };
+      document.getElementById('btn-back').onclick = goBack;
+      document.getElementById('btn-back-bottom').onclick = goBack;
+    })();
+  </script>
+</body>
+</html>

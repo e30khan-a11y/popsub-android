@@ -25,6 +25,7 @@ import android.view.WindowManager
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.NumberPicker
+import android.widget.SeekBar
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import com.popsub.app.MainActivity
@@ -60,6 +61,7 @@ class SubtitleOverlayService : Service() {
     private var btnOpacity: TextView? = null
     private var cardContainer: LinearLayout? = null
     private var timePickerDialog: AlertDialog? = null
+    private var colorPickerDialog: AlertDialog? = null
 
     private val textColorPalette = listOf(
         Color.parseColor("#FFFFFF") to "White",
@@ -140,9 +142,11 @@ class SubtitleOverlayService : Service() {
         handler.removeCallbacks(tickRunnable)
         try {
             timePickerDialog?.dismiss()
+            colorPickerDialog?.dismiss()
         } catch (_: Exception) {
         }
         timePickerDialog = null
+        colorPickerDialog = null
         overlayView?.let {
             try {
                 windowManager.removeView(it)
@@ -248,9 +252,7 @@ class SubtitleOverlayService : Service() {
         }
 
         btnColor?.setOnClickListener {
-            prefs.useCustomTextColor = false
-            prefs.textColorIndex = (prefs.textColorIndex + 1) % textColorPalette.size
-            applyStylePrefs()
+            showOverlayColorPickerDialog()
         }
 
         btnSizeDown.setOnClickListener {
@@ -333,6 +335,137 @@ class SubtitleOverlayService : Service() {
         tvOriginal?.setOnTouchListener(dragListener)
 
         windowManager.addView(root, params)
+    }
+
+    private fun showOverlayColorPickerDialog() {
+        try {
+            colorPickerDialog?.dismiss()
+        } catch (_: Exception) {
+        }
+
+        val current = prefs.effectiveTextColor()
+        var r = Color.red(current)
+        var g = Color.green(current)
+        var b = Color.blue(current)
+
+        val themedCtx = ContextThemeWrapper(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        val root = LinearLayout(themedCtx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(4))
+        }
+
+        val preview = TextView(themedCtx).apply {
+            text = "Subtitle Preview  •  #${String.format("%02X%02X%02X", r, g, b)}"
+            textSize = 15f
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setBackgroundColor(Color.parseColor("#0F172A"))
+            setTextColor(Color.rgb(r, g, b))
+        }
+        root.addView(preview)
+
+        fun updatePreview() {
+            val col = Color.rgb(r, g, b)
+            preview.setTextColor(col)
+            preview.text = "Subtitle Preview  •  #${String.format("%02X%02X%02X", r, g, b)}"
+            tvTranslated?.setTextColor(col)
+            btnColor?.setTextColor(col)
+        }
+
+        val presets = listOf(
+            0xFFFFFFFF.toInt(),
+            0xFFFDE047.toInt(),
+            0xFF67E8F9.toInt(),
+            0xFF86EFAC.toInt(),
+            0xFFFB923C.toInt(),
+            0xFFF472B6.toInt()
+        )
+        val swatchRow = LinearLayout(themedCtx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, dp(8))
+        }
+
+        lateinit var sbR: SeekBar
+        lateinit var sbG: SeekBar
+        lateinit var sbB: SeekBar
+
+        for (hex in presets) {
+            val dot = View(themedCtx).apply {
+                val sz = dp(30)
+                layoutParams = LinearLayout.LayoutParams(sz, sz).apply {
+                    setMargins(dp(5), 0, dp(5), 0)
+                }
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(hex)
+                    setStroke(dp(2), Color.parseColor("#475569"))
+                }
+                setOnClickListener {
+                    r = Color.red(hex)
+                    g = Color.green(hex)
+                    b = Color.blue(hex)
+                    sbR.progress = r
+                    sbG.progress = g
+                    sbB.progress = b
+                    updatePreview()
+                }
+            }
+            swatchRow.addView(dot)
+        }
+        root.addView(swatchRow)
+
+        fun addChannel(label: String, init: Int, onChange: (Int) -> Unit): SeekBar {
+            val tv = TextView(themedCtx).apply {
+                text = "$label: $init"
+                textSize = 12f
+                setTextColor(Color.parseColor("#CBD5E1"))
+                setPadding(0, dp(4), 0, dp(2))
+            }
+            val sb = SeekBar(themedCtx).apply {
+                max = 255
+                progress = init
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
+                        tv.text = "$label: $p"
+                        onChange(p)
+                        updatePreview()
+                    }
+                    override fun onStartTrackingTouch(s: SeekBar?) {}
+                    override fun onStopTrackingTouch(s: SeekBar?) {}
+                })
+            }
+            root.addView(tv)
+            root.addView(sb)
+            return sb
+        }
+
+        sbR = addChannel("Red", r) { r = it }
+        sbG = addChannel("Green", g) { g = it }
+        sbB = addChannel("Blue", b) { b = it }
+
+        val dialog = AlertDialog.Builder(themedCtx)
+            .setTitle("🎨 Subtitle Color")
+            .setView(root)
+            .setPositiveButton("Apply") { _, _ ->
+                prefs.customTextColor = Color.rgb(r, g, b)
+                prefs.useCustomTextColor = true
+                applyStylePrefs()
+            }
+            .setNegativeButton("Cancel") { _, _ ->
+                applyStylePrefs()
+            }
+            .create()
+
+        val layoutType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            @Suppress("DEPRECATION")
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
+        dialog.window?.setType(layoutType)
+        colorPickerDialog = dialog
+        dialog.show()
     }
 
     private fun showTimeJumpDialog() {

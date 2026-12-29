@@ -30,6 +30,10 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".ApiGuideActivity"
+            android:exported="false" />
+
         <service
             android:name=".service.SubtitleOverlayService"
             android:enabled="true"

@@ -69,7 +69,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvStatusMessage: TextView
     private lateinit var btnToggleOverlay: MaterialButton
     private lateinit var btnDemoMode: MaterialButton
-    private lateinit var viewColorPreview: View
 
     private var lastBackPressMs = 0L
     private var billingManager: com.popsub.app.billing.PlayBillingManager? = null
@@ -359,12 +358,7 @@ class MainActivity : AppCompatActivity() {
         spinnerSecondary.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, pos: Int, id: Long) {
                 prefs.secondaryLanguage = SupportedLanguages.dualOptions[pos].code
-                viewColorPreview = findViewById(R.id.viewColorPreview)
-        findViewById<MaterialButton>(R.id.btnCustomColor).setOnClickListener {
-            showCustomColorDialog()
-        }
-
-        updateLivePreview()
+                updateLivePreview()
                 refreshOverlayIfRunning()
             }
 
@@ -376,12 +370,7 @@ class MainActivity : AppCompatActivity() {
         switchDual.setOnCheckedChangeListener { _, checked ->
             prefs.dualSubtitles = checked
             layoutDualLang.visibility = if (checked) View.VISIBLE else View.GONE
-            viewColorPreview = findViewById(R.id.viewColorPreview)
-        findViewById<MaterialButton>(R.id.btnCustomColor).setOnClickListener {
-            showCustomColorDialog()
-        }
-
-        updateLivePreview()
+            updateLivePreview()
             refreshOverlayIfRunning()
         }
 
@@ -405,12 +394,7 @@ class MainActivity : AppCompatActivity() {
                 val sp = PrefsManager.FONT_SIZES_SP[idx].toInt()
                 val label = PrefsManager.FONT_SIZE_LABELS[idx]
                 tvTextSizeLabel.text = "Text Size: $label (${sp}sp)"
-                viewColorPreview = findViewById(R.id.viewColorPreview)
-        findViewById<MaterialButton>(R.id.btnCustomColor).setOnClickListener {
-            showCustomColorDialog()
-        }
-
-        updateLivePreview()
+                updateLivePreview()
                 refreshOverlayIfRunning()
             }
 
@@ -429,23 +413,13 @@ class MainActivity : AppCompatActivity() {
                 val idx = progress.coerceIn(0, PrefsManager.OPACITY_STEPS.lastIndex)
                 prefs.opacityStepIndex = idx
                 tvOpacityLabel.text = "Background Opacity: ${PrefsManager.OPACITY_STEPS[idx]}%"
-                viewColorPreview = findViewById(R.id.viewColorPreview)
-        findViewById<MaterialButton>(R.id.btnCustomColor).setOnClickListener {
-            showCustomColorDialog()
-        }
-
-        updateLivePreview()
+                updateLivePreview()
                 refreshOverlayIfRunning()
             }
 
             override fun onStartTrackingTouch(sb: SeekBar?) {}
             override fun onStopTrackingTouch(sb: SeekBar?) {}
         })
-
-        viewColorPreview = findViewById(R.id.viewColorPreview)
-        findViewById<MaterialButton>(R.id.btnCustomColor).setOnClickListener {
-            showCustomColorDialog()
-        }
 
         updateLivePreview()
 
@@ -481,7 +455,7 @@ class MainActivity : AppCompatActivity() {
         })
 
         findViewById<MaterialButton>(R.id.btnApiGuide).setOnClickListener {
-            showApiGuideDialog()
+            startActivity(Intent(this, ApiGuideActivity::class.java))
         }
     }
 
@@ -547,189 +521,10 @@ class MainActivity : AppCompatActivity() {
         tvPermsAllReady.visibility = if (hasOverlay && hasMedia) View.VISIBLE else View.GONE
     }
 
-    private fun showCustomColorDialog() {
-        val current = prefs.effectiveTextColor()
-        var r = android.graphics.Color.red(current)
-        var g = android.graphics.Color.green(current)
-        var b = android.graphics.Color.blue(current)
-
-        val pad = (16 * resources.displayMetrics.density).toInt()
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad, pad, pad / 2)
-        }
-
-        val preview = TextView(this).apply {
-            text = "AuraSubtitle Preview  •  #${String.format("%02X%02X%02X", r, g, b)}"
-            textSize = 16f
-            gravity = android.view.Gravity.CENTER
-            setPadding(pad, pad, pad, pad)
-            setBackgroundColor(android.graphics.Color.parseColor("#0F172A"))
-            setTextColor(android.graphics.Color.rgb(r, g, b))
-        }
-        root.addView(preview)
-
-        fun updatePreviewColor() {
-            val col = android.graphics.Color.rgb(r, g, b)
-            preview.setTextColor(col)
-            preview.text = "AuraSubtitle Preview  •  #${String.format("%02X%02X%02X", r, g, b)}"
-        }
-
-        // Quick preset swatches row
-        val presets = listOf(
-            0xFFFFFFFF.toInt() to "White",
-            0xFFFDE047.toInt() to "Yellow",
-            0xFF67E8F9.toInt() to "Cyan",
-            0xFF86EFAC.toInt() to "Green",
-            0xFFFB923C.toInt() to "Orange",
-            0xFFF472B6.toInt() to "Pink"
-        )
-        val swatchRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER
-            setPadding(0, pad / 2, 0, pad / 2)
-        }
-
-        lateinit var sbR: SeekBar
-        lateinit var sbG: SeekBar
-        lateinit var sbB: SeekBar
-
-        for ((hex, _) in presets) {
-            val dot = View(this).apply {
-                val sz = (32 * resources.displayMetrics.density).toInt()
-                layoutParams = LinearLayout.LayoutParams(sz, sz).apply {
-                    setMargins(8, 0, 8, 0)
-                }
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    shape = android.graphics.drawable.GradientDrawable.OVAL
-                    setColor(hex)
-                    setStroke(3, android.graphics.Color.parseColor("#475569"))
-                }
-                setOnClickListener {
-                    r = android.graphics.Color.red(hex)
-                    g = android.graphics.Color.green(hex)
-                    b = android.graphics.Color.blue(hex)
-                    sbR.progress = r
-                    sbG.progress = g
-                    sbB.progress = b
-                    updatePreviewColor()
-                }
-            }
-            swatchRow.addView(dot)
-        }
-        root.addView(swatchRow)
-
-        fun addChannel(label: String, init: Int, onChange: (Int) -> Unit): SeekBar {
-            val tv = TextView(this).apply {
-                text = "$label: $init"
-                textSize = 12f
-                setPadding(0, 8, 0, 2)
-            }
-            val sb = SeekBar(this).apply {
-                max = 255
-                progress = init
-                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
-                        tv.text = "$label: $p"
-                        onChange(p)
-                        updatePreviewColor()
-                    }
-                    override fun onStartTrackingTouch(s: SeekBar?) {}
-                    override fun onStopTrackingTouch(s: SeekBar?) {}
-                })
-            }
-            root.addView(tv)
-            root.addView(sb)
-            return sb
-        }
-
-        sbR = addChannel("Red", r) { r = it }
-        sbG = addChannel("Green", g) { g = it }
-        sbB = addChannel("Blue", b) { b = it }
-
-        AlertDialog.Builder(this)
-            .setTitle("🎨 Subtitle Text Color")
-            .setView(root)
-            .setPositiveButton("Apply") { _, _ ->
-                prefs.customTextColor = android.graphics.Color.rgb(r, g, b)
-                prefs.useCustomTextColor = true
-                updateLivePreview()
-                refreshOverlayIfRunning()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun showApiGuideDialog() {
-        val pad = (18 * resources.displayMetrics.density).toInt()
-        val scroll = android.widget.ScrollView(this)
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad, pad, pad / 2)
-        }
-
-        fun addHeading(text: String) {
-            box.addView(TextView(this).apply {
-                this.text = text
-                textSize = 15f
-                setTypeface(null, android.graphics.Typeface.BOLD)
-                setPadding(0, 12, 0, 6)
-            })
-        }
-
-        fun addBody(text: String) {
-            box.addView(TextView(this).apply {
-                this.text = text
-                textSize = 13.5f
-                setLineSpacing(6f, 1.15f)
-                setPadding(0, 0, 0, 10)
-            })
-        }
-
-        addHeading("✨ 1. Free Google Gemini AI API Key")
-        addBody(
-            "For natural, movie-quality AI subtitle translation:\n\n" +
-                "1. Tap \"Open Google AI Studio\" below.\n" +
-                "2. Sign in with your Google (Gmail) account.\n" +
-                "3. Tap \"Create API key\" and copy the key (starts with AIza...).\n" +
-                "4. Paste it into the Gemini API Key box in AuraSubtitle.\n\n" +
-                "Note: Without a key, AuraSubtitle works automatically using free built-in Google Translate."
-        )
-
-        addHeading("🎬 2. OpenSubtitles API Key (Optional)")
-        addBody(
-            "For higher daily online subtitle search limits:\n\n" +
-                "1. Tap \"Open OpenSubtitles\" below and create a free account.\n" +
-                "2. Open API Consumers → Create new consumer.\n" +
-                "3. Copy your API Key and paste it into AuraSubtitle."
-        )
-
-        scroll.addView(box)
-
-        AlertDialog.Builder(this)
-            .setTitle("📖 API Key Setup Guide")
-            .setView(scroll)
-            .setPositiveButton("Open Google AI Studio") { _, _ ->
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/apikey")))
-            }
-            .setNeutralButton("Open OpenSubtitles") { _, _ ->
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.opensubtitles.com/consumers")))
-            }
-            .setNegativeButton("Close", null)
-            .show()
-    }
-
     private fun updateLivePreview() {
         val textCol = prefs.effectiveTextColor()
         tvPreviewTranslated.textSize = prefs.textSizeSp
         tvPreviewTranslated.setTextColor(textCol)
-        if (::viewColorPreview.isInitialized) {
-            viewColorPreview.background = android.graphics.drawable.GradientDrawable().apply {
-                shape = android.graphics.drawable.GradientDrawable.OVAL
-                setColor(textCol)
-                setStroke(3, android.graphics.Color.parseColor("#475569"))
-            }
-        }
         tvPreviewOriginal.textSize = (prefs.textSizeSp - 4f).coerceAtLeast(11f)
         tvPreviewOriginal.visibility = if (prefs.dualSubtitles) View.VISIBLE else View.GONE
         val secLang = SupportedLanguages.byCodeOrOriginal(prefs.secondaryLanguage)
