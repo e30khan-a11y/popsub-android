@@ -257,10 +257,6 @@ class SubtitleOverlayService : Service() {
         }
 
         btnColor?.setOnClickListener {
-            if (!prefs.vipUnlocked) {
-                Toast.makeText(this, "👑 Custom Subtitle Color is a Pro feature. Upgrade in AuraSubtitle!", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
             showOverlayColorPickerDialog()
         }
 
@@ -356,6 +352,9 @@ class SubtitleOverlayService : Service() {
         var r = Color.red(current)
         var g = Color.green(current)
         var b = Color.blue(current)
+        var pickedPresetIdx = PrefsManager.PRESET_COLORS.indexOf(current)
+        var pickedCustom = prefs.vipUnlocked && prefs.useCustomTextColor && pickedPresetIdx < 0
+        val isPro = prefs.vipUnlocked
 
         val themedCtx = ContextThemeWrapper(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
         val root = LinearLayout(themedCtx).apply {
@@ -381,14 +380,7 @@ class SubtitleOverlayService : Service() {
             btnColor?.setTextColor(col)
         }
 
-        val presets = listOf(
-            0xFFFFFFFF.toInt(),
-            0xFFFDE047.toInt(),
-            0xFF67E8F9.toInt(),
-            0xFF86EFAC.toInt(),
-            0xFFFB923C.toInt(),
-            0xFFF472B6.toInt()
-        )
+        val presets = PrefsManager.PRESET_COLORS
         val swatchRow = LinearLayout(themedCtx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -399,7 +391,7 @@ class SubtitleOverlayService : Service() {
         lateinit var sbG: SeekBar
         lateinit var sbB: SeekBar
 
-        for (hex in presets) {
+        for ((idx, hex) in presets.withIndex()) {
             val dot = View(themedCtx).apply {
                 val sz = dp(30)
                 layoutParams = LinearLayout.LayoutParams(sz, sz).apply {
@@ -414,6 +406,8 @@ class SubtitleOverlayService : Service() {
                     r = Color.red(hex)
                     g = Color.green(hex)
                     b = Color.blue(hex)
+                    pickedPresetIdx = idx
+                    pickedCustom = false
                     sbR.progress = r
                     sbG.progress = g
                     sbB.progress = b
@@ -424,21 +418,36 @@ class SubtitleOverlayService : Service() {
         }
         root.addView(swatchRow)
 
+        val rgbHeader = TextView(themedCtx).apply {
+            text = if (isPro) "Custom RGB Color:" else "👑 Custom RGB Sliders (Pro — Presets above are Free)"
+            textSize = 11.5f
+            setTextColor(if (isPro) Color.parseColor("#94A3B8") else Color.parseColor("#FDE047"))
+            setPadding(0, dp(4), 0, dp(4))
+        }
+        root.addView(rgbHeader)
+
         fun addChannel(label: String, init: Int, onChange: (Int) -> Unit): SeekBar {
             val tv = TextView(themedCtx).apply {
                 text = "$label: $init"
                 textSize = 12f
                 setTextColor(Color.parseColor("#CBD5E1"))
+                alpha = if (isPro) 1f else 0.45f
                 setPadding(0, dp(4), 0, dp(2))
             }
             val sb = SeekBar(themedCtx).apply {
                 max = 255
                 progress = init
+                isEnabled = isPro
+                alpha = if (isPro) 1f else 0.45f
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
                         tv.text = "$label: $p"
-                        onChange(p)
-                        updatePreview()
+                        if (fromUser && isPro) {
+                            pickedCustom = true
+                            pickedPresetIdx = -1
+                            onChange(p)
+                            updatePreview()
+                        }
                     }
                     override fun onStartTrackingTouch(s: SeekBar?) {}
                     override fun onStopTrackingTouch(s: SeekBar?) {}
@@ -457,8 +466,15 @@ class SubtitleOverlayService : Service() {
             .setTitle("🎨 Subtitle Color")
             .setView(root)
             .setPositiveButton("Apply") { _, _ ->
-                prefs.customTextColor = Color.rgb(r, g, b)
-                prefs.useCustomTextColor = true
+                if (isPro && pickedCustom) {
+                    prefs.customTextColor = Color.rgb(r, g, b)
+                    prefs.useCustomTextColor = true
+                } else {
+                    prefs.useCustomTextColor = false
+                    if (pickedPresetIdx >= 0) {
+                        prefs.textColorIndex = pickedPresetIdx
+                    }
+                }
                 applyStylePrefs()
             }
             .setNegativeButton("Cancel") { _, _ ->
@@ -570,7 +586,7 @@ class SubtitleOverlayService : Service() {
             if (secLang.isRtl) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
         tvOriginal?.visibility = if (prefs.isDualEffective) View.INVISIBLE else View.GONE
         btnDual?.alpha = if (prefs.isDualEffective) 1f else 0.45f
-        btnColor?.alpha = if (prefs.vipUnlocked) 1f else 0.55f
+        btnColor?.alpha = 1f
         btnOpacity?.text = "BG ${prefs.bgOpacityPercent}%"
 
         // Completely borderless background (0%, 20%, 40%, 60%, 80%, 100%)

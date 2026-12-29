@@ -15,6 +15,16 @@ class PrefsManager(context: Context) {
         // 6 discrete opacity steps: 0, 20, 40, 60, 80, 100
         val OPACITY_STEPS = listOf(0, 20, 40, 60, 80, 100)
 
+        // 6 free preset subtitle colors
+        val PRESET_COLORS = listOf(
+            0xFFFFFFFF.toInt(), // White
+            0xFFFDE047.toInt(), // Yellow
+            0xFF67E8F9.toInt(), // Cyan
+            0xFF86EFAC.toInt(), // Green
+            0xFFFB923C.toInt(), // Orange
+            0xFFF472B6.toInt()  // Pink
+        )
+
         fun nearestFontIndex(sp: Float): Int =
             FONT_SIZES_SP.indices.minByOrNull { kotlin.math.abs(FONT_SIZES_SP[it] - sp) } ?: 3
 
@@ -100,15 +110,8 @@ class PrefsManager(context: Context) {
         set(value) = prefs.edit().putInt("custom_text_color", value).apply()
 
     fun effectiveTextColor(): Int {
-        if (!vipUnlocked) return 0xFFFFFFFF.toInt()
-        if (useCustomTextColor) return customTextColor
-        val palette = intArrayOf(
-            0xFFFFFFFF.toInt(), // White
-            0xFFFDE047.toInt(), // Yellow
-            0xFF67E8F9.toInt(), // Cyan
-            0xFF86EFAC.toInt()  // Green
-        )
-        return palette[textColorIndex.coerceIn(0, palette.lastIndex)]
+        if (vipUnlocked && useCustomTextColor) return customTextColor
+        return PRESET_COLORS[textColorIndex.coerceIn(0, PRESET_COLORS.lastIndex)]
     }
 
     val isDualEffective: Boolean

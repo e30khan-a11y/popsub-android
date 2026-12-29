@@ -541,7 +541,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:lineSpacingExtra="3dp"
-                        android:text="✓ Online subtitle search &amp; local .SRT import\n✓ Built-in Google Translate (15+ languages)\n✓ Floating window, 7 font sizes, 0–100% opacity &amp; direct HH:MM:SS time jump"
+                        android:text="✓ Online subtitle search &amp; local .SRT import\n✓ Built-in Google Translate (15+ languages)\n✓ Floating window, 6 preset colors, 7 font sizes, 0–100% opacity &amp; direct HH:MM:SS time jump"
                         android:textColor="#CBD5E1"
                         android:textSize="12sp" />
 
