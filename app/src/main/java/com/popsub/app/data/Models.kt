@@ -5,7 +5,8 @@ data class SubtitleCue(
     val startMs: Long,
     val endMs: Long,
     val originalText: String,
-    val translatedText: String = ""
+    val translatedText: String = "",
+    val secondaryText: String = ""
 )
 
 data class SubtitleResult(
@@ -35,6 +36,9 @@ data class LanguageOption(
 )
 
 object SupportedLanguages {
+    const val ORIGINAL_CODE = "orig"
+    val originalOption = LanguageOption(ORIGINAL_CODE, "Original (Default)", isRtl = false)
+
     val all = listOf(
         LanguageOption("fa", "Persian (فارسی)", isRtl = true),
         LanguageOption("en", "English"),
@@ -53,6 +57,11 @@ object SupportedLanguages {
         LanguageOption("vi", "Vietnamese (Tiếng Việt)")
     )
 
+    val dualOptions: List<LanguageOption> = listOf(originalOption) + all
+
     fun byCode(code: String): LanguageOption =
         all.find { it.code == code } ?: all.first()
+
+    fun byCodeOrOriginal(code: String): LanguageOption =
+        if (code == ORIGINAL_CODE) originalOption else byCode(code)
 }

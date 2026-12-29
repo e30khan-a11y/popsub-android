@@ -88,6 +88,9 @@ object SubtitleParser {
             obj.put("e", cue.endMs)
             obj.put("o", cue.originalText)
             obj.put("t", cue.translatedText)
+            if (cue.secondaryText.isNotEmpty()) {
+                obj.put("s2", cue.secondaryText)
+            }
             arr.put(obj)
         }
         return arr.toString()
@@ -104,7 +107,8 @@ object SubtitleParser {
                     startMs = obj.optLong("s", 0L),
                     endMs = obj.optLong("e", 0L),
                     originalText = obj.optString("o", ""),
-                    translatedText = obj.optString("t", "")
+                    translatedText = obj.optString("t", ""),
+                    secondaryText = obj.optString("s2", "")
                 )
             )
         }

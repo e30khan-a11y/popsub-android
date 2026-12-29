@@ -1,6 +1,7 @@
 package com.popsub.app.service
 
 import android.annotation.SuppressLint
+import android.app.AlertDialog
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -15,6 +16,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -22,6 +24,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.NumberPicker
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import com.popsub.app.MainActivity
@@ -42,7 +45,6 @@ class SubtitleOverlayService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var isPlaying = true
     private var controlsVisible = true
-    private var seekRowVisible = false
     private var positionMs = 0L
     private var offsetMs = 0L
     private var lastTickMs = 0L
@@ -52,12 +54,12 @@ class SubtitleOverlayService : Service() {
     private var tvOriginal: TextView? = null
     private var tvStatus: TextView? = null
     private var controlsBar: LinearLayout? = null
-    private var seekRow: LinearLayout? = null
     private var btnPlayPause: ImageButton? = null
     private var btnDual: TextView? = null
     private var btnColor: TextView? = null
     private var btnOpacity: TextView? = null
     private var cardContainer: LinearLayout? = null
+    private var timePickerDialog: AlertDialog? = null
 
     private val textColorPalette = listOf(
         Color.parseColor("#FFFFFF") to "White",
@@ -65,7 +67,7 @@ class SubtitleOverlayService : Service() {
         Color.parseColor("#67E8F9") to "Cyan",
         Color.parseColor("#86EFAC") to "Green"
     )
-    private val opacitySteps = listOf(0, 40, 75, 92)
+    private val opacitySteps = PrefsManager.OPACITY_STEPS
 
     private val tickRunnable = object : Runnable {
         override fun run() {
@@ -136,6 +138,11 @@ class SubtitleOverlayService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         handler.removeCallbacks(tickRunnable)
+        try {
+            timePickerDialog?.dismiss()
+        } catch (_: Exception) {
+        }
+        timePickerDialog = null
         overlayView?.let {
             try {
                 windowManager.removeView(it)
@@ -157,7 +164,6 @@ class SubtitleOverlayService : Service() {
         tvOriginal = root.findViewById(R.id.tvOverlayOriginal)
         tvStatus = root.findViewById(R.id.tvOverlayStatus)
         controlsBar = root.findViewById(R.id.overlayControls)
-        seekRow = root.findViewById(R.id.overlaySeekRow)
         btnPlayPause = root.findViewById(R.id.btnOverlayPlayPause)
         btnDual = root.findViewById(R.id.btnOverlayDual)
         btnColor = root.findViewById(R.id.btnOverlayColor)
@@ -171,13 +177,6 @@ class SubtitleOverlayService : Service() {
         val btnHome = root.findViewById<TextView>(R.id.btnOverlayHome)
         val btnToggleBar = root.findViewById<TextView>(R.id.btnOverlayToggleBar)
         val btnClose = root.findViewById<TextView>(R.id.btnOverlayClose)
-
-        val btnSeekBack5m = root.findViewById<TextView>(R.id.btnSeekBack5m)
-        val btnSeekBack1m = root.findViewById<TextView>(R.id.btnSeekBack1m)
-        val btnSeekBack10s = root.findViewById<TextView>(R.id.btnSeekBack10s)
-        val btnSeekFwd10s = root.findViewById<TextView>(R.id.btnSeekFwd10s)
-        val btnSeekFwd1m = root.findViewById<TextView>(R.id.btnSeekFwd1m)
-        val btnSeekFwd5m = root.findViewById<TextView>(R.id.btnSeekFwd5m)
 
         val layoutType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -221,22 +220,10 @@ class SubtitleOverlayService : Service() {
             renderCue()
         }
 
-        // Tap timestamp to expand/collapse quick time seek controls
+        // Tap timestamp to open direct Hour : Minute : Second jump picker
         tvStatus?.setOnClickListener {
-            seekRowVisible = !seekRowVisible
-            seekRow?.visibility = if (seekRowVisible) View.VISIBLE else View.GONE
+            showTimeJumpDialog()
         }
-
-        val seekBy: (Long) -> Unit = { deltaMs ->
-            positionMs = (positionMs + deltaMs).coerceAtLeast(0L)
-            renderCue()
-        }
-        btnSeekBack5m.setOnClickListener { seekBy(-300_000L) }
-        btnSeekBack1m.setOnClickListener { seekBy(-60_000L) }
-        btnSeekBack10s.setOnClickListener { seekBy(-10_000L) }
-        btnSeekFwd10s.setOnClickListener { seekBy(10_000L) }
-        btnSeekFwd1m.setOnClickListener { seekBy(60_000L) }
-        btnSeekFwd5m.setOnClickListener { seekBy(300_000L) }
 
         btnReset.setOnClickListener {
             offsetMs = 0L
@@ -266,20 +253,18 @@ class SubtitleOverlayService : Service() {
         }
 
         btnSizeDown.setOnClickListener {
-            prefs.textSizeSp = (prefs.textSizeSp - 2f).coerceAtLeast(13f)
+            prefs.textSizeIndex = (prefs.textSizeIndex - 1).coerceAtLeast(0)
             applyStylePrefs()
         }
 
         btnSizeUp.setOnClickListener {
-            prefs.textSizeSp = (prefs.textSizeSp + 2f).coerceAtMost(28f)
+            prefs.textSizeIndex = (prefs.textSizeIndex + 1).coerceAtMost(PrefsManager.FONT_SIZES_SP.lastIndex)
             applyStylePrefs()
         }
 
         btnOpacity?.setOnClickListener {
-            val currentIdx = opacitySteps.indexOfFirst { it >= prefs.bgOpacityPercent }
-                .takeIf { it >= 0 } ?: 0
-            val next = opacitySteps[(currentIdx + 1) % opacitySteps.size]
-            prefs.bgOpacityPercent = next
+            val nextIdx = (prefs.opacityStepIndex + 1) % opacitySteps.size
+            prefs.opacityStepIndex = nextIdx
             applyStylePrefs()
         }
 
@@ -349,8 +334,86 @@ class SubtitleOverlayService : Service() {
         windowManager.addView(root, params)
     }
 
+    private fun showTimeJumpDialog() {
+        try {
+            timePickerDialog?.dismiss()
+        } catch (_: Exception) {
+        }
+
+        val effectiveSec = ((positionMs + offsetMs).coerceAtLeast(0L) / 1000L).toInt()
+        val curH = (effectiveSec / 3600).coerceIn(0, 5)
+        val curM = ((effectiveSec % 3600) / 60).coerceIn(0, 59)
+        val curS = (effectiveSec % 60).coerceIn(0, 59)
+
+        val themedCtx = ContextThemeWrapper(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        val container = LinearLayout(themedCtx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(12), dp(16), dp(4))
+        }
+
+        fun makeWheel(label: String, maxVal: Int, initVal: Int): Pair<LinearLayout, NumberPicker> {
+            val col = LinearLayout(themedCtx).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(dp(6), 0, dp(6), 0)
+            }
+            val tv = TextView(themedCtx).apply {
+                text = label
+                textSize = 12f
+                setTextColor(Color.parseColor("#CBD5E1"))
+                gravity = Gravity.CENTER
+            }
+            val np = NumberPicker(themedCtx).apply {
+                minValue = 0
+                maxValue = maxVal
+                value = initVal
+                wrapSelectorWheel = true
+                setFormatter { v -> String.format("%02d", v) }
+            }
+            col.addView(tv)
+            col.addView(np)
+            return col to np
+        }
+
+        val (colH, npH) = makeWheel("Hr", 5, curH)
+        val (colM, npM) = makeWheel("Min", 59, curM)
+        val (colS, npS) = makeWheel("Sec", 59, curS)
+        container.addView(colH)
+        container.addView(colM)
+        container.addView(colS)
+
+        val dialog = AlertDialog.Builder(themedCtx)
+            .setTitle("⏱ Jump to Subtitle Time")
+            .setView(container)
+            .setPositiveButton("Go") { _, _ ->
+                val targetMs = ((npH.value * 3600L) + (npM.value * 60L) + npS.value) * 1000L
+                positionMs = targetMs
+                offsetMs = 0L
+                renderCue()
+            }
+            .setNeutralButton("Reset 00:00") { _, _ ->
+                positionMs = 0L
+                offsetMs = 0L
+                renderCue()
+            }
+            .setNegativeButton("Cancel", null)
+            .create()
+
+        val layoutType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            @Suppress("DEPRECATION")
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
+        dialog.window?.setType(layoutType)
+        timePickerDialog = dialog
+        dialog.show()
+    }
+
     private fun applyStylePrefs() {
         val lang = SupportedLanguages.byCode(prefs.targetLanguage)
+        val secLang = SupportedLanguages.byCodeOrOriginal(prefs.secondaryLanguage)
         val colorPair = textColorPalette[prefs.textColorIndex.coerceIn(0, textColorPalette.lastIndex)]
 
         tvTranslated?.textSize = prefs.textSizeSp
@@ -359,13 +422,15 @@ class SubtitleOverlayService : Service() {
             if (lang.isRtl) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
         btnColor?.setTextColor(colorPair.first)
 
-        tvOriginal?.textSize = (prefs.textSizeSp - 4f).coerceAtLeast(12f)
+        tvOriginal?.textSize = (prefs.textSizeSp - 4f).coerceAtLeast(11f)
+        tvOriginal?.textDirection =
+            if (secLang.isRtl) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
         tvOriginal?.visibility = if (prefs.dualSubtitles) View.INVISIBLE else View.GONE
         btnDual?.alpha = if (prefs.dualSubtitles) 1f else 0.45f
         btnOpacity?.text = "BG ${prefs.bgOpacityPercent}%"
 
-        // Completely borderless background (no blue stroke at any opacity)
-        val alpha = ((prefs.bgOpacityPercent / 100f) * 255).toInt().coerceIn(0, 245)
+        // Completely borderless background (0%, 20%, 40%, 60%, 80%, 100%)
+        val alpha = ((prefs.bgOpacityPercent / 100f) * 255).toInt().coerceIn(0, 255)
         if (alpha == 0) {
             cardContainer?.background = null
         } else {
@@ -390,11 +455,16 @@ class SubtitleOverlayService : Service() {
             }
         } else if (cue != null) {
             val primary = cue.translatedText.ifBlank { cue.originalText }
+            val secondary = if (prefs.secondaryLanguage == SupportedLanguages.ORIGINAL_CODE) {
+                cue.originalText
+            } else {
+                cue.secondaryText.ifBlank { cue.originalText }
+            }
             tvTranslated?.text = primary
             if (prefs.dualSubtitles) {
-                if (cue.translatedText.isNotBlank() && cue.translatedText != cue.originalText) {
+                if (secondary.isNotBlank() && secondary != primary) {
                     tvOriginal?.visibility = View.VISIBLE
-                    tvOriginal?.text = cue.originalText
+                    tvOriginal?.text = secondary
                 } else {
                     // Use INVISIBLE instead of GONE so vertical layout NEVER jumps
                     tvOriginal?.visibility = View.INVISIBLE
@@ -416,7 +486,7 @@ class SubtitleOverlayService : Service() {
 
         val sign = if (offsetMs >= 0) "+" else ""
         val syncText = String.format("%s%.1fs", sign, offsetMs / 1000f)
-        tvStatus?.text = "${SubtitleParser.formatTime(effectivePos)} • $syncText ▾"
+        tvStatus?.text = "${SubtitleParser.formatTime(effectivePos)} • $syncText ⏱"
     }
 
     private fun updatePlayPauseIcon() {

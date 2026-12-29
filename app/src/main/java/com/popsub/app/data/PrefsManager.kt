@@ -7,9 +7,33 @@ class PrefsManager(context: Context) {
     private val prefs: SharedPreferences =
         context.getSharedPreferences("popsub_prefs", Context.MODE_PRIVATE)
 
+    companion object {
+        // 7 font sizes with "Normal" (index 3 = 18sp) right in the middle
+        val FONT_SIZES_SP = listOf(12f, 14f, 16f, 18f, 21f, 24f, 28f)
+        val FONT_SIZE_LABELS = listOf("Tiny", "Small", "Compact", "Normal", "Large", "X-Large", "Huge")
+
+        // 6 discrete opacity steps: 0, 20, 40, 60, 80, 100
+        val OPACITY_STEPS = listOf(0, 20, 40, 60, 80, 100)
+
+        fun nearestFontIndex(sp: Float): Int =
+            FONT_SIZES_SP.indices.minByOrNull { kotlin.math.abs(FONT_SIZES_SP[it] - sp) } ?: 3
+
+        fun nearestOpacityIndex(pct: Int): Int =
+            OPACITY_STEPS.indices.minByOrNull { kotlin.math.abs(OPACITY_STEPS[it] - pct) } ?: 4
+    }
+
     var targetLanguage: String
         get() = prefs.getString("target_lang", "fa") ?: "fa"
         set(value) = prefs.edit().putString("target_lang", value).apply()
+
+    var secondaryLanguage: String
+        get() = prefs.getString("secondary_lang", SupportedLanguages.ORIGINAL_CODE)
+            ?: SupportedLanguages.ORIGINAL_CODE
+        set(value) = prefs.edit().putString("secondary_lang", value).apply()
+
+    var geminiApiKey: String
+        get() = prefs.getString("gemini_api_key", "") ?: ""
+        set(value) = prefs.edit().putString("gemini_api_key", value.trim()).apply()
 
     var openSubtitlesApiKey: String
         get() = prefs.getString("opensub_api_key", "") ?: ""
@@ -20,12 +44,36 @@ class PrefsManager(context: Context) {
         set(value) = prefs.edit().putBoolean("dual_subs", value).apply()
 
     var textSizeSp: Float
-        get() = prefs.getFloat("text_size_sp", 18f)
-        set(value) = prefs.edit().putFloat("text_size_sp", value.coerceIn(13f, 28f)).apply()
+        get() {
+            val saved = prefs.getFloat("text_size_sp", 18f)
+            return FONT_SIZES_SP[nearestFontIndex(saved)]
+        }
+        set(value) {
+            val snapped = FONT_SIZES_SP[nearestFontIndex(value)]
+            prefs.edit().putFloat("text_size_sp", snapped).apply()
+        }
+
+    var textSizeIndex: Int
+        get() = nearestFontIndex(textSizeSp)
+        set(index) {
+            textSizeSp = FONT_SIZES_SP[index.coerceIn(0, FONT_SIZES_SP.lastIndex)]
+        }
 
     var bgOpacityPercent: Int
-        get() = prefs.getInt("bg_opacity", 75)
-        set(value) = prefs.edit().putInt("bg_opacity", value.coerceIn(0, 95)).apply()
+        get() {
+            val saved = prefs.getInt("bg_opacity", 80)
+            return OPACITY_STEPS[nearestOpacityIndex(saved)]
+        }
+        set(value) {
+            val snapped = OPACITY_STEPS[nearestOpacityIndex(value)]
+            prefs.edit().putInt("bg_opacity", snapped).apply()
+        }
+
+    var opacityStepIndex: Int
+        get() = nearestOpacityIndex(bgOpacityPercent)
+        set(index) {
+            bgOpacityPercent = OPACITY_STEPS[index.coerceIn(0, OPACITY_STEPS.lastIndex)]
+        }
 
     var autoSyncMedia: Boolean
         get() = prefs.getBoolean("auto_sync_media", true)

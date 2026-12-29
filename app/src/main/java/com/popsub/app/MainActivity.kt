@@ -326,9 +326,33 @@ class MainActivity : AppCompatActivity() {
         }
 
         val switchDual = findViewById<SwitchMaterial>(R.id.switchDual)
+        val layoutDualLang = findViewById<LinearLayout>(R.id.layoutDualLang)
+        val spinnerSecondary = findViewById<Spinner>(R.id.spinnerSecondaryLanguage)
+        val dualLangNames = SupportedLanguages.dualOptions.map { it.displayName }
+        spinnerSecondary.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_dropdown_item,
+            dualLangNames
+        )
+        val secIdx = SupportedLanguages.dualOptions
+            .indexOfFirst { it.code == prefs.secondaryLanguage }
+            .coerceAtLeast(0)
+        spinnerSecondary.setSelection(secIdx)
+        spinnerSecondary.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, pos: Int, id: Long) {
+                prefs.secondaryLanguage = SupportedLanguages.dualOptions[pos].code
+                updateLivePreview()
+                refreshOverlayIfRunning()
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
         switchDual.isChecked = prefs.dualSubtitles
+        layoutDualLang.visibility = if (prefs.dualSubtitles) View.VISIBLE else View.GONE
         switchDual.setOnCheckedChangeListener { _, checked ->
             prefs.dualSubtitles = checked
+            layoutDualLang.visibility = if (checked) View.VISIBLE else View.GONE
             updateLivePreview()
             refreshOverlayIfRunning()
         }
@@ -342,13 +366,17 @@ class MainActivity : AppCompatActivity() {
 
         val tvTextSizeLabel = findViewById<TextView>(R.id.tvTextSizeLabel)
         val seekTextSize = findViewById<SeekBar>(R.id.seekTextSize)
-        seekTextSize.progress = (prefs.textSizeSp - 13f).toInt().coerceIn(0, 15)
-        tvTextSizeLabel.text = "Text Size: ${prefs.textSizeSp.toInt()}sp"
+        val initFontIdx = prefs.textSizeIndex
+        seekTextSize.max = PrefsManager.FONT_SIZES_SP.lastIndex
+        seekTextSize.progress = initFontIdx
+        tvTextSizeLabel.text = "Text Size: ${PrefsManager.FONT_SIZE_LABELS[initFontIdx]} (${PrefsManager.FONT_SIZES_SP[initFontIdx].toInt()}sp)"
         seekTextSize.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                val size = 13f + progress
-                prefs.textSizeSp = size
-                tvTextSizeLabel.text = "Text Size: ${size.toInt()}sp"
+                val idx = progress.coerceIn(0, PrefsManager.FONT_SIZES_SP.lastIndex)
+                prefs.textSizeIndex = idx
+                val sp = PrefsManager.FONT_SIZES_SP[idx].toInt()
+                val label = PrefsManager.FONT_SIZE_LABELS[idx]
+                tvTextSizeLabel.text = "Text Size: $label (${sp}sp)"
                 updateLivePreview()
                 refreshOverlayIfRunning()
             }
@@ -359,12 +387,15 @@ class MainActivity : AppCompatActivity() {
 
         val tvOpacityLabel = findViewById<TextView>(R.id.tvOpacityLabel)
         val seekOpacity = findViewById<SeekBar>(R.id.seekOpacity)
-        seekOpacity.progress = prefs.bgOpacityPercent
-        tvOpacityLabel.text = "Background Opacity: ${prefs.bgOpacityPercent}%"
+        val initOpIdx = prefs.opacityStepIndex
+        seekOpacity.max = PrefsManager.OPACITY_STEPS.lastIndex
+        seekOpacity.progress = initOpIdx
+        tvOpacityLabel.text = "Background Opacity: ${PrefsManager.OPACITY_STEPS[initOpIdx]}%"
         seekOpacity.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                prefs.bgOpacityPercent = progress
-                tvOpacityLabel.text = "Background Opacity: ${progress}%"
+                val idx = progress.coerceIn(0, PrefsManager.OPACITY_STEPS.lastIndex)
+                prefs.opacityStepIndex = idx
+                tvOpacityLabel.text = "Background Opacity: ${PrefsManager.OPACITY_STEPS[idx]}%"
                 updateLivePreview()
                 refreshOverlayIfRunning()
             }
@@ -375,6 +406,27 @@ class MainActivity : AppCompatActivity() {
 
         updateLivePreview()
 
+        val tvAiEngineInfo = findViewById<TextView>(R.id.tvAiEngineInfo)
+        val etGeminiApiKey = findViewById<TextInputEditText>(R.id.etGeminiApiKey)
+        fun updateAiEngineLabel(key: String) {
+            tvAiEngineInfo.text = if (key.trim().length > 10) {
+                "Engine: ✨ Google Gemini AI (Active)"
+            } else {
+                "Engine: ⚡ Built-in Google Translate (Free)"
+            }
+        }
+        etGeminiApiKey.setText(prefs.geminiApiKey)
+        updateAiEngineLabel(prefs.geminiApiKey)
+        etGeminiApiKey.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                val v = s?.toString().orEmpty()
+                prefs.geminiApiKey = v
+                updateAiEngineLabel(v)
+            }
+        })
+
         val etApiKey = findViewById<TextInputEditText>(R.id.etApiKey)
         etApiKey.setText(prefs.openSubtitlesApiKey)
         etApiKey.addTextChangedListener(object : TextWatcher {
@@ -384,6 +436,10 @@ class MainActivity : AppCompatActivity() {
                 prefs.openSubtitlesApiKey = s?.toString().orEmpty()
             }
         })
+
+        findViewById<MaterialButton>(R.id.btnApiGuide).setOnClickListener {
+            showApiGuideDialog()
+        }
     }
 
     private fun setupObservers() {
@@ -443,10 +499,40 @@ class MainActivity : AppCompatActivity() {
         tvPermsAllReady.visibility = if (hasOverlay && hasMedia) View.VISIBLE else View.GONE
     }
 
+    private fun showApiGuideDialog() {
+        val guideText = """
+            ✨ 1. Free Google Gemini AI API Key (Recommended for Natural Movie Translation)
+            • Tap "Get Gemini Key" below to open Google AI Studio.
+            • Sign in with your Google (Gmail) account.
+            • Tap "Create API key" → copy the key (starts with AIza...).
+            • Paste it into "Google Gemini AI API Key" in AuraSubtitle.
+            • Without a key, AuraSubtitle automatically uses free built-in Google Translate.
+
+            🎬 2. Optional OpenSubtitles API Key (Higher Online Search Limit)
+            • Tap "Get OpenSubtitles Key" below and sign in / register free.
+            • Go to API Consumers → Create new consumer → copy your API Key.
+            • Paste it into "OpenSubtitles API Key".
+        """.trimIndent()
+
+        AlertDialog.Builder(this)
+            .setTitle("📖 API Key Setup Guide")
+            .setMessage(guideText)
+            .setPositiveButton("Get Gemini Key") { _, _ ->
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://aistudio.google.com/apikey")))
+            }
+            .setNeutralButton("Get OpenSubtitles Key") { _, _ ->
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.opensubtitles.com/consumers")))
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
     private fun updateLivePreview() {
         tvPreviewTranslated.textSize = prefs.textSizeSp
         tvPreviewOriginal.textSize = (prefs.textSizeSp - 4f).coerceAtLeast(11f)
         tvPreviewOriginal.visibility = if (prefs.dualSubtitles) View.VISIBLE else View.GONE
+        val secLang = SupportedLanguages.byCodeOrOriginal(prefs.secondaryLanguage)
+        tvPreviewOriginal.text = "Dual line: ${secLang.displayName}"
         val alpha = ((prefs.bgOpacityPercent / 100f) * 255).toInt().coerceIn(0, 255)
         val bg = android.graphics.drawable.GradientDrawable().apply {
             shape = android.graphics.drawable.GradientDrawable.RECTANGLE
@@ -494,22 +580,26 @@ class MainActivity : AppCompatActivity() {
                     return@launch
                 }
                 val lang = prefs.targetLanguage
+                val secLang = if (prefs.dualSubtitles) prefs.secondaryLanguage else SupportedLanguages.ORIGINAL_CODE
                 val cacheKey = "os_${item.fileId}"
                 progressBar.isIndeterminate = false
                 progressBar.max = cues.size
                 progressBar.progress = 0
+                val engLabel = if (prefs.geminiApiKey.trim().length > 10) "Gemini AI" else "Translate"
                 tvStatusMessage.text =
-                    "Translating ${cues.size} lines to ${SupportedLanguages.byCode(lang).displayName}..."
+                    "$engLabel: ${cues.size} lines to ${SupportedLanguages.byCode(lang).displayName}..."
 
                 val translated = translator.translateCues(
                     cues = cues,
                     targetLang = lang,
+                    secondaryLang = secLang,
+                    geminiApiKey = prefs.geminiApiKey,
                     cacheKey = cacheKey
                 ) { done, total ->
                     runOnUiThread {
                         progressBar.max = total
                         progressBar.progress = done
-                        tvStatusMessage.text = "Translating... $done / $total lines"
+                        tvStatusMessage.text = "Translating ($engLabel)... $done / $total"
                     }
                 }
 
@@ -533,7 +623,9 @@ class MainActivity : AppCompatActivity() {
                 return
             }
             val lang = prefs.targetLanguage
-            setLoading(true, "Translating ${cues.size} lines from file...")
+            val secLang = if (prefs.dualSubtitles) prefs.secondaryLanguage else SupportedLanguages.ORIGINAL_CODE
+            val engLabel = if (prefs.geminiApiKey.trim().length > 10) "Gemini AI" else "Translate"
+            setLoading(true, "$engLabel: ${cues.size} lines from file...")
             progressBar.isIndeterminate = false
             progressBar.max = cues.size
             progressBar.progress = 0
@@ -543,12 +635,14 @@ class MainActivity : AppCompatActivity() {
                 val translated = translator.translateCues(
                     cues = cues,
                     targetLang = lang,
+                    secondaryLang = secLang,
+                    geminiApiKey = prefs.geminiApiKey,
                     cacheKey = cacheKey
                 ) { done, total ->
                     runOnUiThread {
                         progressBar.max = total
                         progressBar.progress = done
-                        tvStatusMessage.text = "Translating... $done / $total lines"
+                        tvStatusMessage.text = "Translating ($engLabel)... $done / $total"
                     }
                 }
                 SubtitleSession.setLoadedSubtitles(uri.lastPathSegment ?: "Imported Subtitle", translated)
@@ -564,12 +658,15 @@ class MainActivity : AppCompatActivity() {
     private fun loadDemoAndLaunch() {
         val cues = SubtitleParser.parse(SubtitleParser.demoSrt())
         val lang = prefs.targetLanguage
+        val secLang = if (prefs.dualSubtitles) prefs.secondaryLanguage else SupportedLanguages.ORIGINAL_CODE
         setLoading(true, "Translating demo subtitles...")
         lifecycleScope.launch {
             val translated = translator.translateCues(
                 cues = cues,
                 targetLang = lang,
-                cacheKey = "popsub_demo_v1"
+                secondaryLang = secLang,
+                geminiApiKey = prefs.geminiApiKey,
+                cacheKey = "popsub_demo_v2"
             )
             SubtitleSession.setLoadedSubtitles("AuraSubtitle Demo", translated)
             setLoading(false, "Demo loaded! Floating subtitle launched.")
