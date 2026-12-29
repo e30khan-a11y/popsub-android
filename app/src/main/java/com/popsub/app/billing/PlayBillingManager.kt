@@ -14,9 +14,10 @@ import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.QueryPurchasesParams
 
 /**
- * Official Google Play Billing 7.0 helper for AuraSubtitle subscriptions.
- * Product ID to create in Google Play Console → Monetize → Subscriptions:
- *   - aura_subtitle_yearly  ($10/yr with 30-day free trial offer)
+ * Official Google Play Billing 7.0 helper for AuraSubtitle Pro plans.
+ * Product IDs to create in Google Play Console → Monetize:
+ *   - Subscription:      aura_subtitle_yearly   ($10/yr with 30-day free trial offer)
+ *   - In-app (One-time): aura_subtitle_lifetime ($20 Lifetime unlock)
  */
 class PlayBillingManager(
     context: Context,
@@ -25,6 +26,7 @@ class PlayBillingManager(
 
     companion object {
         const val PRODUCT_YEARLY = "aura_subtitle_yearly"
+        const val PRODUCT_LIFETIME = "aura_subtitle_lifetime"
     }
 
     private val billingClient: BillingClient = BillingClient.newBuilder(context.applicationContext)
@@ -58,10 +60,12 @@ class PlayBillingManager(
 
     fun queryActiveSubscriptions() {
         if (!isConnected) return
-        val params = QueryPurchasesParams.newBuilder()
+
+        // 1) Check active yearly subscription
+        val subsParams = QueryPurchasesParams.newBuilder()
             .setProductType(BillingClient.ProductType.SUBS)
             .build()
-        billingClient.queryPurchasesAsync(params) { result, purchases ->
+        billingClient.queryPurchasesAsync(subsParams) { result, purchases ->
             if (result.responseCode != BillingClient.BillingResponseCode.OK) return@queryPurchasesAsync
             var active = false
             for (p in purchases) {
@@ -69,14 +73,28 @@ class PlayBillingManager(
                     p.products.contains(PRODUCT_YEARLY)
                 ) {
                     active = true
-                    if (!p.isAcknowledged) {
-                        acknowledge(p)
-                    }
+                    if (!p.isAcknowledged) acknowledge(p)
                 }
             }
-            if (active) {
-                onStatusChange(true, null)
+            if (active) onStatusChange(true, null)
+        }
+
+        // 2) Check owned lifetime one-time purchase
+        val inappParams = QueryPurchasesParams.newBuilder()
+            .setProductType(BillingClient.ProductType.INAPP)
+            .build()
+        billingClient.queryPurchasesAsync(inappParams) { result, purchases ->
+            if (result.responseCode != BillingClient.BillingResponseCode.OK) return@queryPurchasesAsync
+            var active = false
+            for (p in purchases) {
+                if (p.purchaseState == Purchase.PurchaseState.PURCHASED &&
+                    p.products.contains(PRODUCT_LIFETIME)
+                ) {
+                    active = true
+                    if (!p.isAcknowledged) acknowledge(p)
+                }
             }
+            if (active) onStatusChange(true, null)
         }
     }
 
@@ -116,6 +134,46 @@ class PlayBillingManager(
                         BillingFlowParams.ProductDetailsParams.newBuilder()
                             .setProductDetails(details)
                             .setOfferToken(offerToken)
+                            .build()
+                    )
+                )
+                .build()
+            activity.runOnUiThread {
+                billingClient.launchBillingFlow(activity, flowParams)
+            }
+        }
+    }
+
+    fun launchLifetimePurchase(activity: Activity) {
+        if (!isConnected) {
+            connect()
+            onStatusChange(false, "Connecting to Google Play Billing... Please tap again in a second.")
+            return
+        }
+        val productList = listOf(
+            QueryProductDetailsParams.Product.newBuilder()
+                .setProductId(PRODUCT_LIFETIME)
+                .setProductType(BillingClient.ProductType.INAPP)
+                .build()
+        )
+        val queryParams = QueryProductDetailsParams.newBuilder()
+            .setProductList(productList)
+            .build()
+
+        billingClient.queryProductDetailsAsync(queryParams) { result, list ->
+            if (result.responseCode != BillingClient.BillingResponseCode.OK || list.isEmpty()) {
+                onStatusChange(
+                    false,
+                    "Play Billing ready ($PRODUCT_LIFETIME). Activate this one-time product ID in Google Play Console to complete live purchases."
+                )
+                return@queryProductDetailsAsync
+            }
+            val details = list[0]
+            val flowParams = BillingFlowParams.newBuilder()
+                .setProductDetailsParamsList(
+                    listOf(
+                        BillingFlowParams.ProductDetailsParams.newBuilder()
+                            .setProductDetails(details)
                             .build()
                     )
                 )

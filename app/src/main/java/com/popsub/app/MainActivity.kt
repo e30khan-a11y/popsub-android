@@ -174,6 +174,7 @@ class MainActivity : AppCompatActivity() {
         val btnSubSignOut = findViewById<MaterialButton>(R.id.btnSubSignOut)
         val tvSubPlanStatus = findViewById<TextView>(R.id.tvSubPlanStatus)
         val btnSubSubscribe = findViewById<MaterialButton>(R.id.btnSubSubscribe)
+        val btnSubLifetime = findViewById<MaterialButton>(R.id.btnSubLifetime)
         val etSubPromoCode = findViewById<TextInputEditText>(R.id.etSubPromoCode)
         val btnSubRedeem = findViewById<MaterialButton>(R.id.btnSubRedeem)
 
@@ -184,9 +185,11 @@ class MainActivity : AppCompatActivity() {
             if (prefs.vipUnlocked) {
                 tvSubPlanStatus.text = "👑 VIP Unlimited Active — All Pro features unlocked!"
                 btnSubSubscribe.text = "👑 Pro Plan Active"
+                btnSubLifetime.visibility = View.GONE
             } else {
-                tvSubPlanStatus.text = "🎁 1 Month Free Trial • Then $10/year"
-                btnSubSubscribe.text = "Start 1-Month Free Trial ($10/year)"
+                tvSubPlanStatus.text = "🎁 1 Month Free Trial • \$10/year or \$20 Lifetime"
+                btnSubSubscribe.text = "Start 1-Month Free Trial (\$10/year)"
+                btnSubLifetime.visibility = View.VISIBLE
             }
         }
         onGoogleAccountPicked = { syncSubAccountUI() }
@@ -227,6 +230,14 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "AuraSubtitle Pro is already active!", Toast.LENGTH_SHORT).show()
             } else {
                 billingManager?.launchSubscription(this)
+            }
+        }
+
+        btnSubLifetime.setOnClickListener {
+            if (prefs.vipUnlocked) {
+                Toast.makeText(this, "AuraSubtitle Pro is already active!", Toast.LENGTH_SHORT).show()
+            } else {
+                billingManager?.launchLifetimePurchase(this)
             }
         }
 

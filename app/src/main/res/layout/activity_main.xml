@@ -516,7 +516,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="🎁 1 Month Free Trial • Then $10/year"
+                    android:text="🎁 1 Month Free Trial • $10/year or $20 Lifetime"
                     android:textColor="@color/accent_green"
                     android:textSize="12.5sp"
                     android:textStyle="bold" />
@@ -557,6 +557,16 @@
                     android:layout_marginTop="10dp"
                     android:text="Start 1-Month Free Trial ($10/year)"
                     android:textSize="13sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnSubLifetime"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="46dp"
+                    android:layout_marginTop="6dp"
+                    android:text="👑 Unlock Lifetime — $20 One-Time"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
 
                 <LinearLayout
                     android:layout_width="match_parent"
