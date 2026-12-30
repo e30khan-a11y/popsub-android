@@ -39,13 +39,14 @@ class ApiGuideActivity : AppCompatActivity() {
             setPadding((12 * dp).toInt(), (10 * dp).toInt(), (12 * dp).toInt(), (10 * dp).toInt())
         }
 
+        val uiLang = PrefsManager(this).appLanguage
         val btnBack = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-            text = "← Back"
+            text = com.popsub.app.data.AppStrings.t(uiLang, "guide_back")
             textSize = 13f
             setOnClickListener { finish() }
         }
         val title = TextView(this).apply {
-            text = "📖 Free Gemini API Key Guide"
+            text = com.popsub.app.data.AppStrings.t(uiLang, "guide_title")
             textSize = 15f
             setTextColor(Color.parseColor("#F1F5F9"))
             setTypeface(null, android.graphics.Typeface.BOLD)
@@ -83,7 +84,6 @@ class ApiGuideActivity : AppCompatActivity() {
         root.addView(webView)
         setContentView(root)
 
-        val lang = PrefsManager(this).targetLanguage
-        webView.loadUrl("file:///android_asset/gemini-api-guide.html?lang=$lang")
+        webView.loadUrl("file:///android_asset/gemini-api-guide.html?lang=$uiLang")
     }
 }

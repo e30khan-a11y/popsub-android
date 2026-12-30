@@ -20,6 +20,7 @@ import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.WindowManager
 import android.widget.ImageButton
@@ -31,6 +32,7 @@ import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import com.popsub.app.MainActivity
 import com.popsub.app.R
+import com.popsub.app.data.AppStrings
 import com.popsub.app.data.PrefsManager
 import com.popsub.app.data.SubtitleSession
 import com.popsub.app.data.SupportedLanguages
@@ -56,13 +58,22 @@ class SubtitleOverlayService : Service() {
     private var tvOriginal: TextView? = null
     private var tvStatus: TextView? = null
     private var controlsBar: LinearLayout? = null
+    private var dualStyleRow: LinearLayout? = null
+    private var tvDualStyleLabel: TextView? = null
     private var btnPlayPause: ImageButton? = null
     private var btnDual: TextView? = null
     private var btnColor: TextView? = null
+    private var btnColor2: TextView? = null
     private var btnOpacity: TextView? = null
+    private var btnResetView: TextView? = null
+    private var btnHomeView: TextView? = null
+    private var btnHideView: TextView? = null
     private var cardContainer: LinearLayout? = null
     private var timePickerDialog: AlertDialog? = null
     private var colorPickerDialog: AlertDialog? = null
+    private var baseOverlayWidth = 0
+
+    private fun tr(key: String): String = AppStrings.t(prefs.appLanguage, key)
 
     private val textColorPalette = listOf(
         Color.parseColor("#FFFFFF") to "White",
@@ -169,18 +180,26 @@ class SubtitleOverlayService : Service() {
         tvOriginal = root.findViewById(R.id.tvOverlayOriginal)
         tvStatus = root.findViewById(R.id.tvOverlayStatus)
         controlsBar = root.findViewById(R.id.overlayControls)
+        dualStyleRow = root.findViewById(R.id.overlayDualStyleRow)
+        tvDualStyleLabel = root.findViewById(R.id.tvDualStyleLabel)
         btnPlayPause = root.findViewById(R.id.btnOverlayPlayPause)
         btnDual = root.findViewById(R.id.btnOverlayDual)
         btnColor = root.findViewById(R.id.btnOverlayColor)
+        btnColor2 = root.findViewById(R.id.btnOverlayColor2)
         btnOpacity = root.findViewById(R.id.btnOverlayOpacity)
 
         val btnMinus = root.findViewById<TextView>(R.id.btnOverlayMinus)
         val btnPlus = root.findViewById<TextView>(R.id.btnOverlayPlus)
         val btnReset = root.findViewById<TextView>(R.id.btnOverlayReset)
+        btnResetView = btnReset
         val btnSizeDown = root.findViewById<TextView>(R.id.btnOverlaySizeDown)
         val btnSizeUp = root.findViewById<TextView>(R.id.btnOverlaySizeUp)
+        val btnSize2Down = root.findViewById<TextView>(R.id.btnOverlaySize2Down)
+        val btnSize2Up = root.findViewById<TextView>(R.id.btnOverlaySize2Up)
         val btnHome = root.findViewById<TextView>(R.id.btnOverlayHome)
+        btnHomeView = btnHome
         val btnToggleBar = root.findViewById<TextView>(R.id.btnOverlayToggleBar)
+        btnHideView = btnToggleBar
         val btnClose = root.findViewById<TextView>(R.id.btnOverlayClose)
 
         val layoutType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -190,11 +209,13 @@ class SubtitleOverlayService : Service() {
             WindowManager.LayoutParams.TYPE_PHONE
         }
 
-        val maxWidth = (resources.displayMetrics.widthPixels * 0.94f).toInt()
+        val screenW = resources.displayMetrics.widthPixels
+        baseOverlayWidth = (screenW * 0.88f).toInt()
+        val initialWidth = (baseOverlayWidth * prefs.overlayScale).toInt().coerceIn((screenW * 0.65f).toInt(), (screenW * 0.98f).toInt())
         val defaultTopY = (resources.displayMetrics.heightPixels * 0.68f).toInt()
 
         params = WindowManager.LayoutParams(
-            maxWidth,
+            initialWidth,
             WindowManager.LayoutParams.WRAP_CONTENT,
             layoutType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
@@ -234,11 +255,14 @@ class SubtitleOverlayService : Service() {
             offsetMs = 0L
             positionMs = 0L
             isPlaying = true
+            prefs.overlayScale = 1.0f
             updatePlayPauseIcon()
             params.x = 0
             params.y = defaultTopY
+            params.width = baseOverlayWidth
             prefs.overlayX = 0
             prefs.overlayY = defaultTopY
+            applyOverlayScale()
             try {
                 windowManager.updateViewLayout(root, params)
             } catch (_: Exception) {
@@ -248,7 +272,7 @@ class SubtitleOverlayService : Service() {
 
         btnDual?.setOnClickListener {
             if (!prefs.vipUnlocked) {
-                Toast.makeText(this, "👑 Dual Subtitles is a Pro feature. Upgrade in AuraSubtitle!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, tr("toast_pro_needed"), Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
             prefs.dualSubtitles = !prefs.dualSubtitles
@@ -257,7 +281,15 @@ class SubtitleOverlayService : Service() {
         }
 
         btnColor?.setOnClickListener {
-            showOverlayColorPickerDialog()
+            showOverlayColorPickerDialog(isSecondary = false)
+        }
+
+        btnColor2?.setOnClickListener {
+            if (!prefs.vipUnlocked) {
+                Toast.makeText(this, tr("toast_pro_needed"), Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            showOverlayColorPickerDialog(isSecondary = true)
         }
 
         btnSizeDown.setOnClickListener {
@@ -267,6 +299,18 @@ class SubtitleOverlayService : Service() {
 
         btnSizeUp.setOnClickListener {
             prefs.textSizeIndex = (prefs.textSizeIndex + 1).coerceAtMost(PrefsManager.FONT_SIZES_SP.lastIndex)
+            applyStylePrefs()
+        }
+
+        btnSize2Down.setOnClickListener {
+            if (!prefs.vipUnlocked) return@setOnClickListener
+            prefs.secondaryTextSizeIndex = (prefs.secondaryTextSizeIndex - 1).coerceAtLeast(0)
+            applyStylePrefs()
+        }
+
+        btnSize2Up.setOnClickListener {
+            if (!prefs.vipUnlocked) return@setOnClickListener
+            prefs.secondaryTextSizeIndex = (prefs.secondaryTextSizeIndex + 1).coerceAtMost(PrefsManager.FONT_SIZES_SP.lastIndex)
             applyStylePrefs()
         }
 
@@ -292,24 +336,52 @@ class SubtitleOverlayService : Service() {
             stopSelf()
         }
 
-        // Drag to reposition smoothly + tap subtitle text to show/hide controls
+        // Drag to reposition + 2-finger pinch to resize overlay frame & buttons (keeps subtitle font sizes unchanged!)
         var initialX = 0
         var initialY = 0
         var touchX = 0f
         var touchY = 0f
         var moved = false
+        var wasScaling = false
+
+        val scaleDetector = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+                wasScaling = true
+                return true
+            }
+
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                val nextScale = (prefs.overlayScale * detector.scaleFactor).coerceIn(0.75f, 1.35f)
+                prefs.overlayScale = nextScale
+                val sw = resources.displayMetrics.widthPixels
+                params.width = (baseOverlayWidth * nextScale).toInt().coerceIn((sw * 0.65f).toInt(), (sw * 0.98f).toInt())
+                applyOverlayScale()
+                try {
+                    windowManager.updateViewLayout(root, params)
+                } catch (_: Exception) {
+                }
+                return true
+            }
+        })
 
         val dragListener = View.OnTouchListener { _, event ->
-            when (event.action) {
+            scaleDetector.onTouchEvent(event)
+            if (event.pointerCount > 1 || scaleDetector.isInProgress) {
+                wasScaling = true
+                return@OnTouchListener true
+            }
+            when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     initialX = params.x
                     initialY = params.y
                     touchX = event.rawX
                     touchY = event.rawY
                     moved = false
+                    wasScaling = false
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    if (wasScaling) return@OnTouchListener true
                     val dx = (event.rawX - touchX).toInt()
                     val dy = (event.rawY - touchY).toInt()
                     if (abs(dx) > 6 || abs(dy) > 6) moved = true
@@ -322,13 +394,14 @@ class SubtitleOverlayService : Service() {
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (!moved) {
+                    if (!moved && !wasScaling) {
                         controlsVisible = !controlsVisible
                         controlsBar?.visibility = if (controlsVisible) View.VISIBLE else View.GONE
-                    } else {
+                    } else if (moved) {
                         prefs.overlayX = params.x
                         prefs.overlayY = params.y
                     }
+                    wasScaling = false
                     true
                 }
                 else -> false
@@ -340,20 +413,29 @@ class SubtitleOverlayService : Service() {
         tvOriginal?.setOnTouchListener(dragListener)
 
         windowManager.addView(root, params)
+        applyOverlayScale()
     }
 
-    private fun showOverlayColorPickerDialog() {
+    private fun applyOverlayScale() {
+        val s = prefs.overlayScale
+        controlsBar?.scaleX = s
+        controlsBar?.scaleY = s
+    }
+
+    private fun showOverlayColorPickerDialog(isSecondary: Boolean) {
         try {
             colorPickerDialog?.dismiss()
         } catch (_: Exception) {
         }
 
-        val current = prefs.effectiveTextColor()
+        val current = if (isSecondary) prefs.effectiveSecondaryTextColor() else prefs.effectiveTextColor()
         var r = Color.red(current)
         var g = Color.green(current)
         var b = Color.blue(current)
         var pickedPresetIdx = PrefsManager.PRESET_COLORS.indexOf(current)
-        var pickedCustom = prefs.vipUnlocked && prefs.useCustomTextColor && pickedPresetIdx < 0
+        var pickedCustom = prefs.vipUnlocked &&
+            (if (isSecondary) prefs.useSecondaryCustomColor else prefs.useCustomTextColor) &&
+            pickedPresetIdx < 0
         val isPro = prefs.vipUnlocked
 
         val themedCtx = ContextThemeWrapper(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
@@ -363,7 +445,7 @@ class SubtitleOverlayService : Service() {
         }
 
         val preview = TextView(themedCtx).apply {
-            text = "Subtitle Preview  •  #${String.format("%02X%02X%02X", r, g, b)}"
+            text = "#${String.format("%02X%02X%02X", r, g, b)}"
             textSize = 15f
             gravity = Gravity.CENTER
             setPadding(dp(12), dp(10), dp(12), dp(10))
@@ -375,9 +457,14 @@ class SubtitleOverlayService : Service() {
         fun updatePreview() {
             val col = Color.rgb(r, g, b)
             preview.setTextColor(col)
-            preview.text = "Subtitle Preview  •  #${String.format("%02X%02X%02X", r, g, b)}"
-            tvTranslated?.setTextColor(col)
-            btnColor?.setTextColor(col)
+            preview.text = "#${String.format("%02X%02X%02X", r, g, b)}"
+            if (isSecondary) {
+                tvOriginal?.setTextColor(col)
+                btnColor2?.setTextColor(col)
+            } else {
+                tvTranslated?.setTextColor(col)
+                btnColor?.setTextColor(col)
+            }
         }
 
         val presets = PrefsManager.PRESET_COLORS
@@ -419,7 +506,7 @@ class SubtitleOverlayService : Service() {
         root.addView(swatchRow)
 
         val rgbHeader = TextView(themedCtx).apply {
-            text = if (isPro) "Custom RGB Color:" else "👑 Custom RGB Sliders (Pro — Presets above are Free)"
+            text = if (isPro) tr("dlg_rgb_pro") else tr("dlg_rgb_locked")
             textSize = 11.5f
             setTextColor(if (isPro) Color.parseColor("#94A3B8") else Color.parseColor("#FDE047"))
             setPadding(0, dp(4), 0, dp(4))
@@ -458,26 +545,34 @@ class SubtitleOverlayService : Service() {
             return sb
         }
 
-        sbR = addChannel("Red", r) { r = it }
-        sbG = addChannel("Green", g) { g = it }
-        sbB = addChannel("Blue", b) { b = it }
+        sbR = addChannel(tr("dlg_red"), r) { r = it }
+        sbG = addChannel(tr("dlg_green"), g) { g = it }
+        sbB = addChannel(tr("dlg_blue"), b) { b = it }
 
         val dialog = AlertDialog.Builder(themedCtx)
-            .setTitle("🎨 Subtitle Color")
+            .setTitle(if (isSecondary) tr("dlg_color2_title") else tr("dlg_color1_title"))
             .setView(root)
-            .setPositiveButton("Apply") { _, _ ->
-                if (isPro && pickedCustom) {
-                    prefs.customTextColor = Color.rgb(r, g, b)
-                    prefs.useCustomTextColor = true
+            .setPositiveButton(tr("dlg_apply")) { _, _ ->
+                if (isSecondary) {
+                    if (isPro && pickedCustom) {
+                        prefs.secondaryCustomColor = Color.rgb(r, g, b)
+                        prefs.useSecondaryCustomColor = true
+                    } else {
+                        prefs.useSecondaryCustomColor = false
+                        if (pickedPresetIdx >= 0) prefs.secondaryColorIndex = pickedPresetIdx
+                    }
                 } else {
-                    prefs.useCustomTextColor = false
-                    if (pickedPresetIdx >= 0) {
-                        prefs.textColorIndex = pickedPresetIdx
+                    if (isPro && pickedCustom) {
+                        prefs.customTextColor = Color.rgb(r, g, b)
+                        prefs.useCustomTextColor = true
+                    } else {
+                        prefs.useCustomTextColor = false
+                        if (pickedPresetIdx >= 0) prefs.textColorIndex = pickedPresetIdx
                     }
                 }
                 applyStylePrefs()
             }
-            .setNegativeButton("Cancel") { _, _ ->
+            .setNegativeButton(tr("dlg_cancel")) { _, _ ->
                 applyStylePrefs()
             }
             .create()
@@ -535,28 +630,28 @@ class SubtitleOverlayService : Service() {
             return col to np
         }
 
-        val (colH, npH) = makeWheel("Hr", 5, curH)
-        val (colM, npM) = makeWheel("Min", 59, curM)
-        val (colS, npS) = makeWheel("Sec", 59, curS)
+        val (colH, npH) = makeWheel(tr("dlg_hr"), 5, curH)
+        val (colM, npM) = makeWheel(tr("dlg_min"), 59, curM)
+        val (colS, npS) = makeWheel(tr("dlg_sec"), 59, curS)
         container.addView(colH)
         container.addView(colM)
         container.addView(colS)
 
         val dialog = AlertDialog.Builder(themedCtx)
-            .setTitle("⏱ Jump to Subtitle Time")
+            .setTitle(tr("dlg_time_title"))
             .setView(container)
-            .setPositiveButton("Go") { _, _ ->
+            .setPositiveButton(tr("dlg_go")) { _, _ ->
                 val targetMs = ((npH.value * 3600L) + (npM.value * 60L) + npS.value) * 1000L
                 positionMs = targetMs
                 offsetMs = 0L
                 renderCue()
             }
-            .setNeutralButton("Reset 00:00") { _, _ ->
+            .setNeutralButton(tr("dlg_reset0")) { _, _ ->
                 positionMs = 0L
                 offsetMs = 0L
                 renderCue()
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton(tr("dlg_cancel"), null)
             .create()
 
         val layoutType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -574,6 +669,8 @@ class SubtitleOverlayService : Service() {
         val lang = SupportedLanguages.byCode(prefs.targetLanguage)
         val secLang = SupportedLanguages.byCodeOrOriginal(prefs.secondaryLanguage)
         val activeColor = prefs.effectiveTextColor()
+        val secColor = prefs.effectiveSecondaryTextColor()
+        val dualOn = prefs.isDualEffective
 
         tvTranslated?.textSize = prefs.textSizeSp
         tvTranslated?.setTextColor(activeColor)
@@ -581,15 +678,28 @@ class SubtitleOverlayService : Service() {
             if (lang.isRtl) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
         btnColor?.setTextColor(activeColor)
 
-        tvOriginal?.textSize = (prefs.textSizeSp - 4f).coerceAtLeast(11f)
+        tvOriginal?.textSize = prefs.secondaryTextSizeSp
+        tvOriginal?.setTextColor(secColor)
         tvOriginal?.textDirection =
             if (secLang.isRtl) View.TEXT_DIRECTION_RTL else View.TEXT_DIRECTION_LTR
-        tvOriginal?.visibility = if (prefs.isDualEffective) View.INVISIBLE else View.GONE
-        btnDual?.alpha = if (prefs.isDualEffective) 1f else 0.45f
-        btnColor?.alpha = 1f
-        btnOpacity?.text = "BG ${prefs.bgOpacityPercent}%"
+        tvOriginal?.visibility = if (dualOn) View.INVISIBLE else View.GONE
 
-        // Completely borderless background (0%, 20%, 40%, 60%, 80%, 100%)
+        // Expand Dual Subtitle (Sub 2) style controls right underneath when DUAL is ON!
+        dualStyleRow?.visibility = if (dualOn) View.VISIBLE else View.GONE
+        tvDualStyleLabel?.text = "${tr("ov_sub2")}:"
+        btnColor2?.text = tr("ov_color2")
+        btnColor2?.setTextColor(secColor)
+
+        btnResetView?.text = tr("ov_reset")
+        btnDual?.text = tr("ov_dual")
+        btnDual?.alpha = if (dualOn) 1f else 0.72f
+        btnColor?.text = tr("ov_color")
+        btnColor?.alpha = 1f
+        btnOpacity?.text = "${tr("ov_bg")} ${prefs.bgOpacityPercent}%"
+        btnHomeView?.text = tr("ov_home")
+        btnHideView?.text = tr("ov_hide")
+
+        // Only background changes (0%, 20%, 40%, 60%, 80%, 100%) — all buttons remain 100% opaque!
         val alpha = ((prefs.bgOpacityPercent / 100f) * 255).toInt().coerceIn(0, 255)
         if (alpha == 0) {
             cardContainer?.background = null
@@ -601,6 +711,7 @@ class SubtitleOverlayService : Service() {
             }
             cardContainer?.background = bg
         }
+        applyOverlayScale()
     }
 
     private fun renderCue() {
@@ -609,7 +720,7 @@ class SubtitleOverlayService : Service() {
         val cue = SubtitleSession.findCueAt(cues, effectivePos)
 
         if (cues.isEmpty()) {
-            tvTranslated?.text = "No subtitle loaded — tap Home to load a movie."
+            tvTranslated?.text = tr("ov_no_sub")
             if (prefs.isDualEffective) {
                 tvOriginal?.visibility = View.INVISIBLE
             }

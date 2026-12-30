@@ -55,10 +55,17 @@
                         android:id="@+id/tvAppVersion"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="v1.5.0 • Floating Subtitle Translator &amp; Sync"
+                        android:text="v1.6.0 • Floating Subtitle Translator &amp; Sync"
                         android:textColor="@color/text_secondary"
                         android:textSize="12sp" />
                 </LinearLayout>
+
+                <Spinner
+                    android:id="@+id/spinnerAppLang"
+                    android:layout_width="112dp"
+                    android:layout_height="38dp"
+                    android:background="@drawable/bg_card"
+                    android:paddingHorizontal="4dp" />
             </LinearLayout>
 
             <!-- Permissions Card -->
@@ -71,6 +78,7 @@
                 android:padding="14dp">
 
                 <TextView
+                    android:id="@+id/tvSecPerms"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="1. Permissions"
@@ -159,6 +167,7 @@
                     android:orientation="vertical">
 
                     <TextView
+                        android:id="@+id/tvDetectedLabel"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="DETECTED PLAYING"
@@ -202,6 +211,7 @@
                 android:padding="14dp">
 
                 <TextView
+                    android:id="@+id/tvSecLoad"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="2. Load Subtitle"
@@ -217,6 +227,7 @@
                     android:orientation="horizontal">
 
                     <com.google.android.material.textfield.TextInputLayout
+                        android:id="@+id/tilMovieQuery"
                         style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
@@ -304,6 +315,7 @@
                 android:padding="14dp">
 
                 <TextView
+                    android:id="@+id/tvSecStyle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="3. Language &amp; Style"
@@ -349,6 +361,7 @@
                 </LinearLayout>
 
                 <TextView
+                    android:id="@+id/tvPrimaryLangLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
@@ -379,6 +392,7 @@
                     android:paddingBottom="4dp">
 
                     <TextView
+                        android:id="@+id/tvSecondLangLabel"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Second subtitle language (default: Original):"
@@ -461,6 +475,7 @@
                 </com.google.android.material.textfield.TextInputLayout>
 
                 <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/tilOpenSubApiKey"
                     style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -502,9 +517,10 @@
                 android:padding="14dp">
 
                 <TextView
+                    android:id="@+id/tvSecPro"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="4. Account &amp; Pro Plan"
+                    android:text="4. Pro Plan &amp; Subscription"
                     android:textColor="@color/primary_light"
                     android:textSize="14sp"
                     android:textStyle="bold" />
@@ -529,6 +545,7 @@
                     android:padding="12dp">
 
                     <TextView
+                        android:id="@+id/tvFreeTitle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="FREE PLAN"
@@ -537,15 +554,17 @@
                         android:textStyle="bold" />
 
                     <TextView
+                        android:id="@+id/tvFreeBullets"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:lineSpacingExtra="3dp"
-                        android:text="✓ Online subtitle search &amp; local .SRT import\n✓ Built-in Google Translate (15+ languages)\n✓ Floating window, 6 preset colors, 7 font sizes, 0–100% opacity &amp; direct HH:MM:SS time jump"
+                        android:text="✓ Online subtitle search &amp; local .SRT import\n✓ Built-in Google Translate (50+ languages)\n✓ Floating window, 6 preset colors, 7 font sizes, 0–100% opacity &amp; direct HH:MM:SS time jump"
                         android:textColor="#CBD5E1"
                         android:textSize="12sp" />
 
                     <TextView
+                        android:id="@+id/tvProTitle"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
@@ -555,42 +574,14 @@
                         android:textStyle="bold" />
 
                     <TextView
+                        android:id="@+id/tvProBullets"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:lineSpacingExtra="3dp"
-                        android:text="★ Dual Subtitles (any 2 languages at once)\n★ Auto-Sync with Video Players\n★ Google Gemini AI natural cinema translation\n★ Custom RGB Subtitle Color Picker"
+                        android:text="★ Dual Subtitles (any 2 languages + separate size &amp; color)\n★ Auto-Sync with Video Players\n★ Google Gemini AI natural cinema translation\n★ Custom RGB Subtitle Color Picker"
                         android:textColor="#FFFFFF"
                         android:textSize="12sp" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnSubSignIn"
-                        android:layout_width="0dp"
-                        android:layout_height="46dp"
-                        android:layout_weight="1"
-                        android:backgroundTint="#FFFFFF"
-                        android:text="Continue with Google (Gmail)"
-                        android:textColor="#0F172A"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnSubSignOut"
-                        style="@style/Widget.Material3.Button.OutlinedButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="46dp"
-                        android:layout_marginStart="8dp"
-                        android:text="Sign Out"
-                        android:textSize="12sp"
-                        android:visibility="gone" />
                 </LinearLayout>
 
                 <com.google.android.material.button.MaterialButton

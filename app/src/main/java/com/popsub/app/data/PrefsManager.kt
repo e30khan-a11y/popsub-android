@@ -97,6 +97,42 @@ class PrefsManager(context: Context) {
         get() = prefs.getInt("overlay_y", 220)
         set(value) = prefs.edit().putInt("overlay_y", value).apply()
 
+    var appLanguage: String
+        get() = prefs.getString("app_ui_lang", "en") ?: "en"
+        set(value) = prefs.edit().putString("app_ui_lang", value).apply()
+
+    var overlayScale: Float
+        get() = prefs.getFloat("overlay_scale", 1.0f).coerceIn(0.75f, 1.35f)
+        set(value) = prefs.edit().putFloat("overlay_scale", value.coerceIn(0.75f, 1.35f)).apply()
+
+    var secondaryTextSizeIndex: Int
+        get() = prefs.getInt("sec_text_size_idx", 1).coerceIn(0, FONT_SIZES_SP.lastIndex)
+        set(index) = prefs.edit().putInt("sec_text_size_idx", index.coerceIn(0, FONT_SIZES_SP.lastIndex)).apply()
+
+    val secondaryTextSizeSp: Float
+        get() = FONT_SIZES_SP[secondaryTextSizeIndex]
+
+    var secondaryColorIndex: Int
+        get() = prefs.getInt("sec_color_idx", 0)
+        set(value) = prefs.edit().putInt("sec_color_idx", value).apply()
+
+    var useSecondaryCustomColor: Boolean
+        get() = prefs.getBoolean("use_sec_custom_color", false)
+        set(value) = prefs.edit().putBoolean("use_sec_custom_color", value).apply()
+
+    var secondaryCustomColor: Int
+        get() = prefs.getInt("sec_custom_color", 0xFFCBD5E1.toInt())
+        set(value) = prefs.edit().putInt("sec_custom_color", value).apply()
+
+    fun effectiveSecondaryTextColor(): Int {
+        if (vipUnlocked && useSecondaryCustomColor) return secondaryCustomColor
+        return if (secondaryColorIndex == 0 && !prefs.contains("sec_color_idx")) {
+            0xFFCBD5E1.toInt()
+        } else {
+            PRESET_COLORS[secondaryColorIndex.coerceIn(0, PRESET_COLORS.lastIndex)]
+        }
+    }
+
     var textColorIndex: Int
         get() = prefs.getInt("text_color_idx", 0)
         set(value) = prefs.edit().putInt("text_color_idx", value).apply()

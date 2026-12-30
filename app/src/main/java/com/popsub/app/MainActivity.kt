@@ -29,6 +29,8 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
+import com.popsub.app.data.AppStrings
 import com.popsub.app.data.PrefsManager
 import com.popsub.app.data.SubtitleResult
 import com.popsub.app.data.SubtitleSession
@@ -71,20 +73,8 @@ class MainActivity : AppCompatActivity() {
     private var lastBackPressMs = 0L
     private var billingManager: com.popsub.app.billing.PlayBillingManager? = null
     private var onBillingUpdated: (() -> Unit)? = null
-    private var onGoogleAccountPicked: ((String) -> Unit)? = null
 
-    private val googleAccountPickerLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { res ->
-        if (res.resultCode == RESULT_OK) {
-            val email = res.data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME)?.trim().orEmpty()
-            if (email.isNotEmpty()) {
-                prefs.userEmail = email
-                onGoogleAccountPicked?.invoke(email)
-                Toast.makeText(this, "Signed in with $email", Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
+    private fun tr(key: String): String = AppStrings.t(prefs.appLanguage, key)
 
     private val pickSrtLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -109,6 +99,7 @@ class MainActivity : AppCompatActivity() {
 
         bindViews()
         setupSettings()
+        applyAppLanguage()
         setupObservers()
         requestPostNotificationsIfNeeded()
 
@@ -119,7 +110,7 @@ class MainActivity : AppCompatActivity() {
                     finishAndRemoveTask()
                 } else {
                     lastBackPressMs = now
-                    Toast.makeText(this@MainActivity, "Press Back again to exit", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, tr("toast_back_exit"), Toast.LENGTH_SHORT).show()
                 }
             }
         })
@@ -164,28 +155,41 @@ class MainActivity : AppCompatActivity() {
         btnDemoMode = findViewById(R.id.btnDemoMode)
         val rvResults = findViewById<RecyclerView>(R.id.rvResults)
 
-        val btnSubSignIn = findViewById<MaterialButton>(R.id.btnSubSignIn)
-        val btnSubSignOut = findViewById<MaterialButton>(R.id.btnSubSignOut)
+        val spinnerAppLang = findViewById<Spinner>(R.id.spinnerAppLang)
+        spinnerAppLang.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_dropdown_item,
+            AppStrings.uiLanguages.map { it.label }
+        )
+        val uiIdx = AppStrings.uiLanguages.indexOfFirst { it.code == prefs.appLanguage }.coerceAtLeast(0)
+        spinnerAppLang.setSelection(uiIdx)
+        spinnerAppLang.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, pos: Int, id: Long) {
+                val chosen = AppStrings.uiLanguages[pos].code
+                if (chosen != prefs.appLanguage) {
+                    prefs.appLanguage = chosen
+                    applyAppLanguage()
+                }
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+
         val tvSubPlanStatus = findViewById<TextView>(R.id.tvSubPlanStatus)
         val btnSubSubscribe = findViewById<MaterialButton>(R.id.btnSubSubscribe)
         val btnSubLifetime = findViewById<MaterialButton>(R.id.btnSubLifetime)
 
         fun syncSubAccountUI() {
-            val hasEmail = prefs.userEmail.isNotBlank()
-            btnSubSignIn.text = if (hasEmail) "Google: ${prefs.userEmail}" else "Continue with Google (Gmail)"
-            btnSubSignOut.visibility = if (hasEmail) View.VISIBLE else View.GONE
             if (prefs.vipUnlocked) {
-                tvSubPlanStatus.text = "👑 Pro Plan Active — Dual Sub, Auto-Sync, Gemini AI & Custom Colors unlocked!"
-                btnSubSubscribe.text = "👑 Pro Plan Active"
+                tvSubPlanStatus.text = tr("plan_active")
+                btnSubSubscribe.text = tr("btn_sub_active")
                 btnSubLifetime.visibility = View.GONE
             } else {
-                tvSubPlanStatus.text = "🎁 1 Month Free Trial • \$10/year or \$20 Lifetime"
-                btnSubSubscribe.text = "Start 1-Month Free Trial (\$10/year)"
+                tvSubPlanStatus.text = tr("plan_promo")
+                btnSubSubscribe.text = tr("btn_sub_yearly")
                 btnSubLifetime.visibility = View.VISIBLE
             }
             syncProFeatureGates()
         }
-        onGoogleAccountPicked = { syncSubAccountUI() }
         onBillingUpdated = { syncSubAccountUI() }
         syncSubAccountUI()
 
@@ -201,26 +205,9 @@ class MainActivity : AppCompatActivity() {
             }
         }.also { it.connect() }
 
-        btnSubSignIn.setOnClickListener {
-            try {
-                val intent = android.accounts.AccountManager.newChooseAccountIntent(
-                    null, null, arrayOf("com.google"), null, null, null, null
-                )
-                googleAccountPickerLauncher.launch(intent)
-            } catch (_: Exception) {
-                Toast.makeText(this, "No Google account picker available on this device.", Toast.LENGTH_LONG).show()
-            }
-        }
-
-        btnSubSignOut.setOnClickListener {
-            prefs.userEmail = ""
-            syncSubAccountUI()
-            Toast.makeText(this, "Signed out.", Toast.LENGTH_SHORT).show()
-        }
-
         btnSubSubscribe.setOnClickListener {
             if (prefs.vipUnlocked) {
-                Toast.makeText(this, "AuraSubtitle Pro is already active!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, tr("toast_already_pro"), Toast.LENGTH_SHORT).show()
             } else {
                 billingManager?.launchSubscription(this)
             }
@@ -228,7 +215,7 @@ class MainActivity : AppCompatActivity() {
 
         btnSubLifetime.setOnClickListener {
             if (prefs.vipUnlocked) {
-                Toast.makeText(this, "AuraSubtitle Pro is already active!", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, tr("toast_already_pro"), Toast.LENGTH_SHORT).show()
             } else {
                 billingManager?.launchLifetimePurchase(this)
             }
@@ -369,14 +356,14 @@ class MainActivity : AppCompatActivity() {
         val initFontIdx = prefs.textSizeIndex
         seekTextSize.max = PrefsManager.FONT_SIZES_SP.lastIndex
         seekTextSize.progress = initFontIdx
-        tvTextSizeLabel.text = "Text Size: ${PrefsManager.FONT_SIZE_LABELS[initFontIdx]} (${PrefsManager.FONT_SIZES_SP[initFontIdx].toInt()}sp)"
+        tvTextSizeLabel.text = "${tr("lbl_text_size")}: ${AppStrings.fontSizeLabel(prefs.appLanguage, initFontIdx)} (${PrefsManager.FONT_SIZES_SP[initFontIdx].toInt()}sp)"
         seekTextSize.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
                 val idx = progress.coerceIn(0, PrefsManager.FONT_SIZES_SP.lastIndex)
                 prefs.textSizeIndex = idx
                 val sp = PrefsManager.FONT_SIZES_SP[idx].toInt()
-                val label = PrefsManager.FONT_SIZE_LABELS[idx]
-                tvTextSizeLabel.text = "Text Size: $label (${sp}sp)"
+                val label = AppStrings.fontSizeLabel(prefs.appLanguage, idx)
+                tvTextSizeLabel.text = "${tr("lbl_text_size")}: $label (${sp}sp)"
                 updateLivePreview()
                 refreshOverlayIfRunning()
             }
@@ -390,12 +377,12 @@ class MainActivity : AppCompatActivity() {
         val initOpIdx = prefs.opacityStepIndex
         seekOpacity.max = PrefsManager.OPACITY_STEPS.lastIndex
         seekOpacity.progress = initOpIdx
-        tvOpacityLabel.text = "Background Opacity: ${PrefsManager.OPACITY_STEPS[initOpIdx]}%"
+        tvOpacityLabel.text = "${tr("lbl_opacity")}: ${PrefsManager.OPACITY_STEPS[initOpIdx]}%"
         seekOpacity.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
                 val idx = progress.coerceIn(0, PrefsManager.OPACITY_STEPS.lastIndex)
                 prefs.opacityStepIndex = idx
-                tvOpacityLabel.text = "Background Opacity: ${PrefsManager.OPACITY_STEPS[idx]}%"
+                tvOpacityLabel.text = "${tr("lbl_opacity")}: ${PrefsManager.OPACITY_STEPS[idx]}%"
                 updateLivePreview()
                 refreshOverlayIfRunning()
             }
@@ -453,14 +440,14 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             SubtitleSession.overlayRunning.collectLatest { running ->
                 btnToggleOverlay.text = if (running) {
-                    "Stop Floating Subtitle"
+                    tr("btn_stop_overlay")
                 } else {
-                    "Start Floating Subtitle"
+                    tr("btn_start_overlay")
                 }
                 btnDemoMode.text = if (running) {
-                    "Stop Demo Pop-up"
+                    tr("btn_demo_stop")
                 } else {
-                    "Try Demo Pop-up"
+                    tr("btn_demo_try")
                 }
             }
         }
@@ -482,11 +469,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun updatePermissionUI() {
         val hasOverlay = Settings.canDrawOverlays(this)
-        tvOverlayPermStatus.text = if (hasOverlay) {
-            "Floating Window: Ready ✓"
-        } else {
-            "Floating Window: Required"
-        }
+        tvOverlayPermStatus.text = if (hasOverlay) tr("perm_overlay_ok") else tr("perm_overlay_req")
         tvOverlayPermStatus.setTextColor(
             ContextCompat.getColor(
                 this,
@@ -496,11 +479,7 @@ class MainActivity : AppCompatActivity() {
         btnGrantOverlay.visibility = if (hasOverlay) View.GONE else View.VISIBLE
 
         val hasMedia = MediaDetectService.isNotificationAccessEnabled(this)
-        tvMediaPermStatus.text = if (hasMedia) {
-            "Auto-Detect Movie: Ready ✓"
-        } else {
-            "Auto-Detect Movie: Optional"
-        }
+        tvMediaPermStatus.text = if (hasMedia) tr("perm_media_ok") else tr("perm_media_opt")
         tvMediaPermStatus.setTextColor(
             ContextCompat.getColor(
                 this,
@@ -511,12 +490,70 @@ class MainActivity : AppCompatActivity() {
         tvPermsAllReady.visibility = if (hasOverlay && hasMedia) View.VISIBLE else View.GONE
     }
 
+    private fun applyAppLanguage() {
+        val lang = prefs.appLanguage
+        window.decorView.layoutDirection =
+            if (AppStrings.isRtl(lang)) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+
+        findViewById<TextView>(R.id.tvAppVersion).text =
+            "v${currentVersionName()} • ${tr("app_tagline")}"
+        findViewById<TextView>(R.id.tvSecPerms).text = tr("sec_perms")
+        tvPermsAllReady.text = tr("perms_all_ready")
+        btnGrantOverlay.text = tr("btn_enable")
+        btnGrantMedia.text = tr("btn_enable")
+        findViewById<TextView>(R.id.tvDetectedLabel).text = tr("detected_playing")
+        btnUseDetected.text = tr("btn_search")
+
+        findViewById<TextView>(R.id.tvSecLoad).text = tr("sec_load")
+        findViewById<TextInputLayout>(R.id.tilMovieQuery).hint = tr("hint_movie")
+        findViewById<MaterialButton>(R.id.btnSearch).text = tr("btn_search")
+        findViewById<MaterialButton>(R.id.btnImportSrt).text = tr("btn_import_srt")
+        val running = SubtitleSession.overlayRunning.value
+        btnDemoMode.text = if (running) tr("btn_demo_stop") else tr("btn_demo_try")
+        btnToggleOverlay.text = if (running) tr("btn_stop_overlay") else tr("btn_start_overlay")
+        tvStatusMessage.text = tr("status_default")
+
+        findViewById<TextView>(R.id.tvSecStyle).text = tr("sec_style")
+        tvPreviewTranslated.text = tr("preview_line1")
+        findViewById<TextView>(R.id.tvPrimaryLangLabel).text = tr("lbl_primary_lang")
+        findViewById<SwitchMaterial>(R.id.switchDual).text = tr("sw_dual")
+        findViewById<TextView>(R.id.tvSecondLangLabel).text = tr("lbl_second_lang")
+        findViewById<SwitchMaterial>(R.id.switchAutoSync).text = tr("sw_autosync")
+
+        // Update localized "Original (Default)" item in secondary language spinner
+        val spinnerSec = findViewById<Spinner>(R.id.spinnerSecondaryLanguage)
+        val secPos = spinnerSec.selectedItemPosition.coerceAtLeast(0)
+        val dualNames = SupportedLanguages.dualOptions.mapIndexed { i, opt ->
+            if (i == 0) tr("orig_default") else opt.displayName
+        }
+        spinnerSec.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, dualNames)
+        spinnerSec.setSelection(secPos.coerceAtMost(dualNames.lastIndex))
+
+        val fontIdx = prefs.textSizeIndex
+        findViewById<TextView>(R.id.tvTextSizeLabel).text =
+            "${tr("lbl_text_size")}: ${AppStrings.fontSizeLabel(lang, fontIdx)} (${PrefsManager.FONT_SIZES_SP[fontIdx].toInt()}sp)"
+        findViewById<TextView>(R.id.tvOpacityLabel).text =
+            "${tr("lbl_opacity")}: ${prefs.bgOpacityPercent}%"
+
+        findViewById<TextInputLayout>(R.id.tilGeminiApiKey).hint = tr("hint_gemini")
+        findViewById<TextInputLayout>(R.id.tilOpenSubApiKey).hint = tr("hint_opensub")
+        findViewById<MaterialButton>(R.id.btnApiGuide).text = tr("btn_api_guide")
+
+        findViewById<TextView>(R.id.tvSecPro).text = tr("sec_pro")
+        findViewById<TextView>(R.id.tvFreeTitle).text = tr("free_title")
+        findViewById<TextView>(R.id.tvFreeBullets).text = tr("free_bullets")
+        findViewById<TextView>(R.id.tvProTitle).text = tr("pro_title")
+        findViewById<TextView>(R.id.tvProBullets).text = tr("pro_bullets")
+        findViewById<MaterialButton>(R.id.btnSubLifetime).text = tr("btn_sub_lifetime")
+
+        updatePermissionUI()
+        onBillingUpdated?.invoke()
+        updateLivePreview()
+        refreshOverlayIfRunning()
+    }
+
     private fun promptUpgradePro(featureName: String) {
-        Toast.makeText(
-            this,
-            "👑 $featureName is a Pro feature. Start your 1-month free trial (\$10/yr) or \$20 Lifetime below!",
-            Toast.LENGTH_LONG
-        ).show()
+        Toast.makeText(this, tr("toast_pro_needed"), Toast.LENGTH_LONG).show()
         val scroll = findViewById<android.widget.ScrollView>(R.id.mainScrollView)
         val proCard = findViewById<View>(R.id.cardProPlan)
         scroll?.post { scroll.smoothScrollTo(0, proCard.top) }
@@ -544,9 +581,9 @@ class MainActivity : AppCompatActivity() {
         }
         if (tvAi != null) {
             tvAi.text = when {
-                !isPro -> "Engine: ⚡ Built-in Google Translate (Free) • 👑 Gemini AI is Pro"
-                prefs.geminiApiKey.trim().length > 10 -> "Engine: ✨ Google Gemini AI (Active)"
-                else -> "Engine: ⚡ Built-in Google Translate (Free)"
+                !isPro -> tr("engine_free_pro")
+                prefs.geminiApiKey.trim().length > 10 -> tr("engine_gemini_on")
+                else -> tr("engine_free_ready")
             }
         }
         updateLivePreview()
@@ -557,10 +594,12 @@ class MainActivity : AppCompatActivity() {
         val textCol = prefs.effectiveTextColor()
         tvPreviewTranslated.textSize = prefs.textSizeSp
         tvPreviewTranslated.setTextColor(textCol)
-        tvPreviewOriginal.textSize = (prefs.textSizeSp - 4f).coerceAtLeast(11f)
+        tvPreviewOriginal.textSize = prefs.secondaryTextSizeSp
+        tvPreviewOriginal.setTextColor(prefs.effectiveSecondaryTextColor())
         tvPreviewOriginal.visibility = if (prefs.isDualEffective) View.VISIBLE else View.GONE
         val secLang = SupportedLanguages.byCodeOrOriginal(prefs.secondaryLanguage)
-        tvPreviewOriginal.text = "Dual line: ${secLang.displayName}"
+        val secName = if (secLang.code == SupportedLanguages.ORIGINAL_CODE) tr("orig_default") else secLang.displayName
+        tvPreviewOriginal.text = "${tr("preview_dual_prefix")} $secName"
         val alpha = ((prefs.bgOpacityPercent / 100f) * 255).toInt().coerceIn(0, 255)
         val bg = android.graphics.drawable.GradientDrawable().apply {
             shape = android.graphics.drawable.GradientDrawable.RECTANGLE
