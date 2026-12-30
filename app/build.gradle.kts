@@ -15,14 +15,14 @@ val hasCiSigning = !ciKeystorePath.isNullOrBlank() &&
 
 android {
     namespace = "com.popsub.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.auraecosystem.subtitle"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 26
-        versionName = "1.6.3"
+        targetSdk = 36
+        versionCode = 27
+        versionName = "1.6.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -79,5 +79,5 @@ dependencies {
     implementation("androidx.recyclerview:recyclerview:1.3.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("com.android.billingclient:billing-ktx:7.0.0")
+    implementation("com.android.billingclient:billing-ktx:8.0.0")
 }

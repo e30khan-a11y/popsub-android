@@ -114,7 +114,8 @@ class PlayBillingManager(
             .setProductList(productList)
             .build()
 
-        billingClient.queryProductDetailsAsync(queryParams) { result, list ->
+        billingClient.queryProductDetailsAsync(queryParams) { result, productDetailsResult ->
+            val list = productDetailsResult.productDetailsList
             if (result.responseCode != BillingClient.BillingResponseCode.OK || list.isEmpty()) {
                 onStatusChange(
                     false,
@@ -160,7 +161,8 @@ class PlayBillingManager(
             .setProductList(productList)
             .build()
 
-        billingClient.queryProductDetailsAsync(queryParams) { result, list ->
+        billingClient.queryProductDetailsAsync(queryParams) { result, productDetailsResult ->
+            val list = productDetailsResult.productDetailsList
             if (result.responseCode != BillingClient.BillingResponseCode.OK || list.isEmpty()) {
                 onStatusChange(
                     false,
