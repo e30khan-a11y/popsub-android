@@ -336,8 +336,11 @@ class MainActivity : AppCompatActivity() {
         spinner.setSelection(currentIdx)
         spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, pos: Int, id: Long) {
-                prefs.targetLanguage = SupportedLanguages.all[pos].code
-                refreshOverlayIfRunning()
+                val chosen = SupportedLanguages.all[pos].code
+                val changed = chosen != prefs.targetLanguage
+                prefs.targetLanguage = chosen
+                if (changed) retranslateCurrentCuesIfLoaded()
+                else refreshOverlayIfRunning()
             }
 
             override fun onNothingSelected(parent: AdapterView<*>?) {}
@@ -358,9 +361,12 @@ class MainActivity : AppCompatActivity() {
         spinnerSecondary.setSelection(secIdx)
         spinnerSecondary.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, pos: Int, id: Long) {
-                prefs.secondaryLanguage = SupportedLanguages.dualOptions[pos].code
+                val chosen = SupportedLanguages.dualOptions[pos].code
+                val changed = chosen != prefs.secondaryLanguage
+                prefs.secondaryLanguage = chosen
                 updateLivePreview()
-                refreshOverlayIfRunning()
+                if (changed) retranslateCurrentCuesIfLoaded()
+                else refreshOverlayIfRunning()
             }
 
             override fun onNothingSelected(parent: AdapterView<*>?) {}
@@ -374,10 +380,15 @@ class MainActivity : AppCompatActivity() {
                 promptUpgradePro("Dual Subtitles (2 Languages)")
                 return@setOnCheckedChangeListener
             }
+            val changed = checked != prefs.dualSubtitles
             prefs.dualSubtitles = checked
             layoutDualLang.visibility = if (checked) View.VISIBLE else View.GONE
             updateLivePreview()
-            refreshOverlayIfRunning()
+            if (changed && checked && prefs.secondaryLanguage != SupportedLanguages.ORIGINAL_CODE) {
+                retranslateCurrentCuesIfLoaded()
+            } else {
+                refreshOverlayIfRunning()
+            }
         }
 
         val switchAutoSync = findViewById<SwitchMaterial>(R.id.switchAutoSync)
@@ -762,6 +773,41 @@ class MainActivity : AppCompatActivity() {
             }
         } catch (e: Exception) {
             setLoading(false, "Failed to read file: ${e.message}")
+        }
+    }
+
+    private fun retranslateCurrentCuesIfLoaded() {
+        val current = SubtitleSession.cues.value
+        if (current.isEmpty()) {
+            refreshOverlayIfRunning()
+            return
+        }
+        val title = SubtitleSession.movieTitle.value.ifBlank { "Subtitle" }
+        val lang = prefs.targetLanguage
+        val secLang = if (prefs.isDualEffective) prefs.secondaryLanguage else SupportedLanguages.ORIGINAL_CODE
+        val geminiKey = prefs.effectiveGeminiApiKey
+        setLoading(true, "Translating to ${SupportedLanguages.byCode(lang).displayName}...")
+        progressBar.isIndeterminate = false
+        progressBar.max = current.size
+        progressBar.progress = 0
+        lifecycleScope.launch {
+            val cleanBase = current.map { it.copy(translatedText = "", secondaryText = "") }
+            val translated = translator.translateCues(
+                cues = cleanBase,
+                targetLang = lang,
+                secondaryLang = secLang,
+                geminiApiKey = geminiKey,
+                cacheKey = "live_${title}_${cleanBase.size}"
+            ) { done, total ->
+                runOnUiThread {
+                    progressBar.max = total
+                    progressBar.progress = done
+                    tvStatusMessage.text = "Translating... $done / $total"
+                }
+            }
+            SubtitleSession.setLoadedSubtitles(title, translated)
+            setLoading(false, "Ready! Translated ${translated.size} lines.")
+            refreshOverlayIfRunning()
         }
     }
 

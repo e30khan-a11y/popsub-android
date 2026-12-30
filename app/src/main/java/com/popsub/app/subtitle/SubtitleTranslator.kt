@@ -45,7 +45,7 @@ class SubtitleTranslator(private val context: Context) {
         val cleanGeminiKey = geminiApiKey.trim()
         val useGemini = cleanGeminiKey.length > 10
         val needSecondary = secondaryLang != SupportedLanguages.ORIGINAL_CODE && secondaryLang != targetLang
-        val engineTag = if (useGemini) "ai" else "gtx"
+        val engineTag = if (useGemini) "ai_v3" else "free_v3"
         val fullLangTag = if (needSecondary) "${targetLang}_${secondaryLang}_${engineTag}" else "${targetLang}_${engineTag}"
 
         // Check local cache first so each movie+language+engine is only translated once
@@ -83,17 +83,28 @@ class SubtitleTranslator(private val context: Context) {
         }
 
         val result = ArrayList<SubtitleCue>(cues.size)
+        var primaryChanged = 0
+        var secondaryChanged = 0
         for (i in cues.indices) {
+            val orig = cues[i].originalText.replace("\n", " ").trim()
             val pText = primaryTexts.getOrNull(i).orEmpty().ifBlank { cues[i].originalText }
+            if (!pText.equals(orig, ignoreCase = true)) primaryChanged++
             val sText = when {
-                needSecondary -> secondaryTexts?.getOrNull(i).orEmpty().ifBlank { cues[i].originalText }
+                needSecondary -> {
+                    val v = secondaryTexts?.getOrNull(i).orEmpty().ifBlank { cues[i].originalText }
+                    if (!v.equals(orig, ignoreCase = true)) secondaryChanged++
+                    v
+                }
                 secondaryLang == targetLang -> pText
                 else -> ""
             }
             result.add(cues[i].copy(translatedText = pText, secondaryText = sText))
         }
 
-        if (!cacheKey.isNullOrBlank()) {
+        // Only cache if translation actually succeeded (never cache failed English fallbacks!)
+        val primaryOk = (targetLang == "en") || (primaryChanged > 0)
+        val secondaryOk = (!needSecondary) || (secondaryLang == "en") || (secondaryChanged > 0)
+        if (!cacheKey.isNullOrBlank() && primaryOk && secondaryOk) {
             saveToCache(cacheKey, fullLangTag, result)
         }
 
@@ -107,7 +118,7 @@ class SubtitleTranslator(private val context: Context) {
         onBatchDone: (Int) -> Unit
     ): List<String> {
         val output = ArrayList<String>(lines.size)
-        val batchSize = if (geminiApiKey.isNotEmpty()) 25 else 20
+        val batchSize = if (geminiApiKey.isNotEmpty()) 25 else 15
         val chunks = lines.chunked(batchSize)
 
         for (chunk in chunks) {
@@ -118,10 +129,11 @@ class SubtitleTranslator(private val context: Context) {
                 batchTranslated = translateBatchWithGemini(chunk, targetLang, geminiApiKey)
             }
 
-            // 2) Fast Google Translate GTX (default when no Gemini key, or fallback if Gemini fails)
+            // 2) Try fast clients5.google.com batch endpoint (reliable on mobile IPs)
             if (batchTranslated == null) {
                 val joined = chunk.joinToString(separator)
-                val translatedBatch = translateTextGtx(joined, targetLang)
+                val translatedBatch = translateTextClients5(joined, targetLang)
+                    ?: translateTextGtx(joined, targetLang)
                 val splitParts = translatedBatch
                     ?.split(Regex("""\s*\|\|\|\s*"""))
                     ?.map { it.trim() }
@@ -133,11 +145,13 @@ class SubtitleTranslator(private val context: Context) {
             if (batchTranslated != null && batchTranslated.size == chunk.size) {
                 output.addAll(batchTranslated)
             } else {
-                // Fallback: translate cue-by-cue so alignment never breaks
+                // 3) Cue-by-cue cascade: clients5 -> GTX -> MyMemory official free API
                 for (line in chunk) {
-                    val single = translateTextGtx(line, targetLang)
+                    val single = translateTextClients5(line, targetLang)
+                        ?: translateTextGtx(line, targetLang)
+                        ?: translateTextMyMemory(line, targetLang)
                     output.add(single ?: line)
-                    delay(40)
+                    delay(45)
                 }
             }
 
@@ -211,6 +225,69 @@ class SubtitleTranslator(private val context: Context) {
                 if (arr.length() != lines.size) return null
 
                 List(arr.length()) { idx -> arr.optString(idx, lines[idx]).trim() }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun translateTextClients5(text: String, targetLang: String): String? {
+        if (text.isBlank()) return ""
+        return try {
+            val encoded = URLEncoder.encode(text, "UTF-8")
+            val url =
+                "https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=auto&tl=$targetLang&q=$encoded"
+            val request = Request.Builder()
+                .url(url)
+                .header("User-Agent", "Mozilla/5.0")
+                .get()
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return null
+                val body = response.body?.string()?.trim() ?: return null
+                if (!body.startsWith("[")) return null
+                val root = JSONArray(body)
+                if (root.length() == 0) return null
+                val first = root.opt(0)
+                when (first) {
+                    is JSONArray -> first.optString(0, "").trim().takeIf { it.isNotEmpty() }
+                    is String -> first.trim().takeIf { it.isNotEmpty() }
+                    else -> null
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun translateTextMyMemory(text: String, targetLang: String): String? {
+        if (text.isBlank()) return ""
+        return try {
+            val encoded = URLEncoder.encode(text.take(480), "UTF-8")
+            val tl = if (targetLang.equals("zh-CN", ignoreCase = true)) "zh-CN" else targetLang
+            val url = "https://api.mymemory.translated.net/get?q=$encoded&langpair=en|$tl"
+            val request = Request.Builder()
+                .url(url)
+                .header("User-Agent", "AuraSubtitle/1.6")
+                .get()
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return null
+                val body = response.body?.string()?.trim() ?: return null
+                if (!body.startsWith("{")) return null
+                val root = JSONObject(body)
+                if (root.optInt("responseStatus", 0) != 200) return null
+                val translated = root.optJSONObject("responseData")
+                    ?.optString("translatedText", "")
+                    ?.trim()
+                    .orEmpty()
+                if (translated.isEmpty() || translated.contains("MYMEMORY WARNING", ignoreCase = true)) {
+                    null
+                } else {
+                    translated
+                }
             }
         } catch (_: Exception) {
             null
