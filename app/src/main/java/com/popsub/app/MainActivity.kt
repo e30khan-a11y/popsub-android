@@ -71,8 +71,29 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnDemoMode: MaterialButton
 
     private var lastBackPressMs = 0L
+    private var versionTapCount = 0
+    private var lastVersionTapMs = 0L
     private var billingManager: com.popsub.app.billing.PlayBillingManager? = null
     private var onBillingUpdated: (() -> Unit)? = null
+
+    private val vipEmails = setOf("e30khan@gmail.com")
+
+    private val ownerVerifyLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { res ->
+        if (res.resultCode == RESULT_OK) {
+            val email = res.data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME)
+                ?.trim()?.lowercase().orEmpty()
+            if (email in vipEmails) {
+                prefs.userEmail = email
+                prefs.vipUnlocked = true
+                onBillingUpdated?.invoke()
+                Toast.makeText(this, "👑 VIP Pro unlocked ($email)", Toast.LENGTH_LONG).show()
+            } else if (email.isNotEmpty()) {
+                Toast.makeText(this, "Account $email is not in VIP list.", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     private fun tr(key: String): String = AppStrings.t(prefs.appLanguage, key)
 
@@ -95,6 +116,9 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         prefs = PrefsManager(this)
+        if (prefs.userEmail.lowercase() in vipEmails) {
+            prefs.vipUnlocked = true
+        }
         translator = SubtitleTranslator(this)
 
         bindViews()
@@ -137,8 +161,25 @@ class MainActivity : AppCompatActivity() {
         previewSubtitleBox = findViewById(R.id.previewSubtitleBox)
         tvPreviewTranslated = findViewById(R.id.tvPreviewTranslated)
         tvPreviewOriginal = findViewById(R.id.tvPreviewOriginal)
-        findViewById<TextView>(R.id.tvAppVersion).text =
-            "v${currentVersionName()} • Floating Subtitle Translator & Sync"
+        val tvAppVersion = findViewById<TextView>(R.id.tvAppVersion)
+        tvAppVersion.text = "v${currentVersionName()} • Floating Subtitle Translator & Sync"
+        tvAppVersion.setOnClickListener {
+            val now = System.currentTimeMillis()
+            if (now - lastVersionTapMs > 2500L) versionTapCount = 0
+            lastVersionTapMs = now
+            versionTapCount++
+            if (versionTapCount >= 5) {
+                versionTapCount = 0
+                try {
+                    val intent = android.accounts.AccountManager.newChooseAccountIntent(
+                        null, null, arrayOf("com.google"), null, null, null, null
+                    )
+                    ownerVerifyLauncher.launch(intent)
+                } catch (_: Exception) {
+                    Toast.makeText(this, "No Google account picker found.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
 
         cardDetectedMedia = findViewById(R.id.cardDetectedMedia)
         tvDetectedTitle = findViewById(R.id.tvDetectedTitle)

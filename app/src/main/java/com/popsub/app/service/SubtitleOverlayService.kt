@@ -61,13 +61,20 @@ class SubtitleOverlayService : Service() {
     private var dualStyleRow: LinearLayout? = null
     private var tvDualStyleLabel: TextView? = null
     private var btnPlayPause: ImageButton? = null
+    private var btnMinusView: TextView? = null
+    private var btnPlusView: TextView? = null
     private var btnDual: TextView? = null
     private var btnColor: TextView? = null
     private var btnColor2: TextView? = null
+    private var btnSizeDownView: TextView? = null
+    private var btnSizeUpView: TextView? = null
+    private var btnSize2DownView: TextView? = null
+    private var btnSize2UpView: TextView? = null
     private var btnOpacity: TextView? = null
     private var btnResetView: TextView? = null
     private var btnHomeView: TextView? = null
     private var btnHideView: TextView? = null
+    private var btnCloseView: TextView? = null
     private var cardContainer: LinearLayout? = null
     private var timePickerDialog: AlertDialog? = null
     private var colorPickerDialog: AlertDialog? = null
@@ -189,18 +196,25 @@ class SubtitleOverlayService : Service() {
         btnOpacity = root.findViewById(R.id.btnOverlayOpacity)
 
         val btnMinus = root.findViewById<TextView>(R.id.btnOverlayMinus)
+        btnMinusView = btnMinus
         val btnPlus = root.findViewById<TextView>(R.id.btnOverlayPlus)
+        btnPlusView = btnPlus
         val btnReset = root.findViewById<TextView>(R.id.btnOverlayReset)
         btnResetView = btnReset
         val btnSizeDown = root.findViewById<TextView>(R.id.btnOverlaySizeDown)
+        btnSizeDownView = btnSizeDown
         val btnSizeUp = root.findViewById<TextView>(R.id.btnOverlaySizeUp)
+        btnSizeUpView = btnSizeUp
         val btnSize2Down = root.findViewById<TextView>(R.id.btnOverlaySize2Down)
+        btnSize2DownView = btnSize2Down
         val btnSize2Up = root.findViewById<TextView>(R.id.btnOverlaySize2Up)
+        btnSize2UpView = btnSize2Up
         val btnHome = root.findViewById<TextView>(R.id.btnOverlayHome)
         btnHomeView = btnHome
         val btnToggleBar = root.findViewById<TextView>(R.id.btnOverlayToggleBar)
         btnHideView = btnToggleBar
         val btnClose = root.findViewById<TextView>(R.id.btnOverlayClose)
+        btnCloseView = btnClose
 
         val layoutType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -210,8 +224,9 @@ class SubtitleOverlayService : Service() {
         }
 
         val screenW = resources.displayMetrics.widthPixels
-        baseOverlayWidth = (screenW * 0.88f).toInt()
-        val initialWidth = (baseOverlayWidth * prefs.overlayScale).toInt().coerceIn((screenW * 0.65f).toInt(), (screenW * 0.98f).toInt())
+        baseOverlayWidth = (screenW * 0.94f).toInt()
+        val initialWidth = (baseOverlayWidth * prefs.overlayScale).toInt()
+            .coerceIn((screenW * 0.72f).toInt(), (screenW * 0.98f).toInt())
         val defaultTopY = (resources.displayMetrics.heightPixels * 0.68f).toInt()
 
         params = WindowManager.LayoutParams(
@@ -351,10 +366,11 @@ class SubtitleOverlayService : Service() {
             }
 
             override fun onScale(detector: ScaleGestureDetector): Boolean {
-                val nextScale = (prefs.overlayScale * detector.scaleFactor).coerceIn(0.75f, 1.35f)
+                val nextScale = (prefs.overlayScale * detector.scaleFactor).coerceIn(0.78f, 1.18f)
                 prefs.overlayScale = nextScale
                 val sw = resources.displayMetrics.widthPixels
-                params.width = (baseOverlayWidth * nextScale).toInt().coerceIn((sw * 0.65f).toInt(), (sw * 0.98f).toInt())
+                params.width = (baseOverlayWidth * nextScale).toInt()
+                    .coerceIn((sw * 0.72f).toInt(), (sw * 0.98f).toInt())
                 applyOverlayScale()
                 try {
                     windowManager.updateViewLayout(root, params)
@@ -417,9 +433,53 @@ class SubtitleOverlayService : Service() {
     }
 
     private fun applyOverlayScale() {
-        val s = prefs.overlayScale
-        controlsBar?.scaleX = s
-        controlsBar?.scaleY = s
+        val s = prefs.overlayScale.coerceIn(0.78f, 1.18f)
+        // Never use scaleX/scaleY on controlsBar (that clips buttons at edges!).
+        // Instead resize each pill's real layout height, padding & label size so all buttons stay crisp and inside bounds.
+        controlsBar?.scaleX = 1f
+        controlsBar?.scaleY = 1f
+
+        val row1H = dp((30f * s).toInt().coerceIn(22, 38))
+        val row2H = dp((28f * s).toInt().coerceIn(21, 35))
+        val row3H = dp((26f * s).toInt().coerceIn(20, 33))
+        val pad1 = dp((8f * s).toInt().coerceIn(4, 11))
+        val pad2 = dp((6f * s).toInt().coerceIn(3, 9))
+        val txt1 = (10.5f * s).coerceIn(8.5f, 12.5f)
+        val txt2 = (9.5f * s).coerceIn(8f, 11.5f)
+
+        btnPlayPause?.layoutParams = btnPlayPause?.layoutParams?.apply {
+            width = dp((32f * s).toInt().coerceIn(24, 40))
+            height = row1H
+        }
+        listOf(btnMinusView, tvStatus, btnPlusView, btnResetView).forEach { v ->
+            v?.let {
+                it.layoutParams = it.layoutParams.apply { height = row1H }
+                it.setPadding(pad1, 0, pad1, 0)
+                it.textSize = txt1
+            }
+        }
+        listOf(btnDual, btnColor, btnSizeDownView, btnSizeUpView, btnOpacity, btnHomeView, btnHideView).forEach { v ->
+            v?.let {
+                it.layoutParams = it.layoutParams.apply { height = row2H }
+                it.setPadding(pad2, 0, pad2, 0)
+                it.textSize = txt2
+            }
+        }
+        btnCloseView?.let {
+            it.layoutParams = it.layoutParams.apply {
+                width = dp((28f * s).toInt().coerceIn(22, 36))
+                height = row2H
+            }
+            it.textSize = (11f * s).coerceIn(9f, 13f)
+        }
+        listOf(tvDualStyleLabel, btnColor2, btnSize2DownView, btnSize2UpView).forEach { v ->
+            v?.let {
+                it.layoutParams = it.layoutParams.apply { height = row3H }
+                it.setPadding(pad2, 0, pad2, 0)
+                it.textSize = txt2
+            }
+        }
+        controlsBar?.requestLayout()
     }
 
     private fun showOverlayColorPickerDialog(isSecondary: Boolean) {
